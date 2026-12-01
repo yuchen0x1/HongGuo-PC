@@ -22,7 +22,7 @@
     "test": "node scripts/test.cjs"
   },
   "dependencies": {
-    "@xmldom/xmldom": "0.8.15",
+    "@xmldom/xmldom": "0.9.12",
     "anime4k-webgpu": "1.0.0",
     "axios": "1.21.1",
     "electron-updater": "6.8.11"
