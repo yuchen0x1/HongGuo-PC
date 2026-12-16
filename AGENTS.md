@@ -6,6 +6,15 @@
 - 必要的并行 Git 工作树放在 `.local/worktrees/`，临时分析放在 `.local/analysis/`，备份归档放在 `backups/`，构建与验收产物沿用项目内已有目录；本地资料不得进入公开发行资产。
 - 任务结束后整理临时工作树。清理前保全独有提交、未提交修改、未跟踪文件及被忽略的有效资料，并验证备份；使用 Git 正规移除工作树。目录联接只移除链接本身，不得递归删除共享目标。
 
+## 6.47 发行
+
+- 6.47（内部 `6.47.0`）已于 2026-12-16 正式发布，标签 `v6.47`，冻结源码 `5db8dbc58844f3b6a3676a5cb5b7d98cb7f3cf35`；修复官网加固后分集/取源失败导致的无法播放，并新增登录红果账号后的播放进度同步。发行回执见 `docs/release-6.47.md`。
+- 取源回落：`fetchEpisodeListFresh` 在官网与旧 preload 接口（HTTP 200 空正文）都失败后，回落到 App 签名完整目录接口 `bookapi/directory/all_items/v/`（`signedDirectoryRequest`，V5 签名，`need_version=true`，a/b 双主机）；运输层取消/超时错误必须转为中文「加载超时或连接中断」。
+- 进度同步：POST `/reading/bookapi/read_progress/upload/v1/`，同集 30 秒节流、`ended/force` 绕过；`refreshHistory` 优先读 `read_progress/list/v1/` 并以 `multi-detail/v1/` 补全标题封面，回退 `read_history/list/v1/`。`refreshHistory` 的 catch 中必须重新抛出 `ERR_CANCELED`，否则退出/切换账号会触发回退请求并导致单元测试挂起。未登录不得发送账号请求。
+- 打包注意：本地仓库不含 `build/ffmpeg` 二进制（被忽略），需从遗留安装目录补齐并核对哈希；`scripts/check-windows-installer.cjs` 的 `previousRelease` 已更新为 6.46.0。
+- 验证：`npm test` 单元与 123 项平台检查通过；CI 候选 `49826962128` 含隔离安装、同版本重装与 6.46.0→6.47.0 升级；本地安装版覆盖安装后重启实测目录、观看记录与播放通过；用户确认视频可播。
+- 仅 Windows x64；播放能力仍按线路与分集逐集判断；仅 ByteVC2 分集不支持。
+
 ## 6.46 发行
 
 - 6.46（内部 `6.46.0`）已于 2026-12-05 正式发布，标签 `v6.46`，冻结源码 `1657c3d521fc0252bce5997f2813c883cb11309f`；下载管理页改为「剧 → 集数分段 → 分集」三级折叠，分集行只保留剧名与集数，合并剧名下拉不再在聚焦时全量扫盘。发行回执见 `docs/release-6.46.md`。
