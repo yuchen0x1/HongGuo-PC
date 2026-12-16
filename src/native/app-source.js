@@ -371,6 +371,37 @@ function signedEpisodeListRequest(seriesId) {
         'User-Agent': profile.userAgent, ...profile.headers } };
 }
 
+// Complete episode directory from the reading App API. The legacy multi_video_detail
+// preload endpoint can answer HTTP 200 with an empty body; the bookapi directory keeps
+// returning the ordered numeric item_id list without a playback identity (2026-12-16).
+const DIRECTORY_ENDPOINT_PATH = '/reading/bookapi/directory/all_items/v/';
+function signedDirectoryRequest(seriesId, options = {}) {
+    const sid = String(seriesId == null ? '' : seriesId);
+    if (!/^\d{1,30}$/.test(sid)) throw new TypeError('A valid series ID is required');
+    const host = options.host === 'b' ? 'api5-normal-sinfonlineb.fqnovel.com' : 'api5-normal-sinfonlinea.fqnovel.com';
+    const device = { ...DEVICE, iid: localId(), device_id: localId() };
+    const values = { ...device, book_id: sid, need_version: 'true' };
+    const khronos = Math.floor(Date.now() / 1000), ticketBase = Date.now();
+    let query, url, requestTicket;
+    for (let n = 0; n < 128; n += 1) {
+        requestTicket = ticketBase + n;
+        query = pythonUrlEncode({ ...values, ts: String(khronos), _rticket: String(requestTicket) });
+        url = `https://${host}${DIRECTORY_ENDPOINT_PATH}?${query}`;
+        if (branchOf(url, null, khronos) === 0) break;
+        if (n === 127) throw new Error('无法生成 App 目录请求签名');
+    }
+    const headers = {
+        'User-Agent': SEARCH_UA, Accept: 'application/json; charset=utf-8,application/x-protobuf',
+        'x-ss-req-ticket': String(requestTicket), 'x-tt-request-tag': 't=0;n=0',
+        'passport-sdk-version': '50561', 'sdk-version': '2', 'x-xs-from-web': '0',
+        'x-khronos': String(khronos), 'x-ladon': be32(khronos).toString('base64'),
+        'x-argus': le32(khronos).toString('base64'),
+        'x-gorgon': xGorgon(query, null, khronos, Math.floor(Math.random() * 65536)),
+        'x-helios': helios(khronos), 'x-medusa': buildMedusa(url, null, khronos, device), 'x-tt-dt': '',
+    };
+    return { url, headers, method: 'GET' };
+}
+
 // Account reads use the registered device identity plus the website login cookie.
 function signedAccountRequest(apiPath, values = {}, identity) {
     if (!['/reading/user/info/v1/', '/reading/bookapi/read_history/list/v1/', '/reading/bookapi/read_progress/list/v1/', '/reading/bookapi/multi-detail/v1/'].includes(apiPath)) {
@@ -401,6 +432,40 @@ function signedAccountRequest(apiPath, values = {}, identity) {
         'x-medusa': buildMedusa(url, null, khronos, device), 'x-tt-dt': '',
     };
     return { url, headers };
+}
+
+// Playback progress upload for the signed-in account. The App sends a plain JSON
+// body under the 7.3.9.32 profile; the server returns code 0 when stored.
+function signedProgressUploadRequest(identity, payload) {
+    if (![identity?.device_id, identity?.iid].every(value => typeof value === 'string' && /^\d{1,30}$/.test(value) && /[1-9]/.test(value))
+        || typeof identity?.cdid !== 'string' || !/^[a-f0-9-]{36}$/i.test(identity.cdid)) {
+        throw new TypeError('账号设备身份无效');
+    }
+    const body = Buffer.from(JSON.stringify(payload));
+    if (body.length > 64 * 1024) throw new TypeError('进度请求过大');
+    const device = { ...DEVICE, version_code: '73932', version_name: '7.3.9.32', manifest_version_code: '73932',
+        update_version_code: '73932', pv_player: '73932', iid: identity.iid, device_id: identity.device_id, cdid: identity.cdid };
+    const khronos = Math.floor(Date.now() / 1000), ticketBase = Date.now();
+    let query, url, requestTicket;
+    for (let n = 0; n < 128; n += 1) {
+        requestTicket = ticketBase + n;
+        query = pythonUrlEncode({ ...device, ts: String(khronos), _rticket: String(requestTicket) });
+        url = `https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/read_progress/upload/v1/?${query}`;
+        if (branchOf(url, body, khronos) === 0) break;
+        if (n === 127) throw new Error('无法生成进度上传请求签名');
+    }
+    const headers = {
+        'User-Agent': VIDEO_UA, Accept: 'application/json; charset=utf-8,application/x-protobuf',
+        'x-ss-req-ticket': String(requestTicket), 'x-tt-request-tag': 't=0;n=0',
+        'passport-sdk-version': '50561', 'sdk-version': '2', 'x-xs-from-web': '0',
+        'x-khronos': String(khronos), 'x-ladon': be32(khronos).toString('base64'),
+        'x-argus': le32(khronos).toString('base64'),
+        'x-gorgon': xGorgon(query, body, khronos, Math.floor(Math.random() * 65536)),
+        'x-helios': helios(khronos), 'x-medusa': buildMedusa(url, body, khronos, device),
+        'Content-Type': 'application/json; charset=UTF-8', 'x-vc-bdturing-sdk-version': '3.7.2.cn',
+        'x-ss-stub': md5(body),
+    };
+    return { url, headers, body, method: 'POST' };
 }
 
 function parseFallback(value) {
@@ -923,7 +988,7 @@ function parseAppPlayModel(info, vid, options, inline, requireEncryptionMetadata
         });
 }
 
-module.exports = { fetchAppPlayUrl, signedSearchRequest, signedMetadataRequest, signedAccountRequest, signedEpisodeListRequest,
+module.exports = { fetchAppPlayUrl, signedSearchRequest, signedMetadataRequest, signedDirectoryRequest, signedAccountRequest, signedProgressUploadRequest, signedEpisodeListRequest,
     parseSearchInteger,
     preserveLargeJsonIntegers, requestJson, SEARCH_API, SEARCH_UA, getPlaybackProfileStatus,
     upstreamPlaybackRequest, parseClearUpstreamModel,

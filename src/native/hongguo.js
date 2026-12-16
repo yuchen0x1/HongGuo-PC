@@ -516,6 +516,71 @@ async function fetchEpisodeListFromWeb(seriesId, deadline = 0, signal) {
   }
 }
 
+// Complete numeric directory from the reading App bookapi endpoint. The website has
+// returned a bot-challenge shell since 2026-12-16 and the signed multi_video_detail
+// preload endpoint answers HTTP 200 with an empty body; this read-only directory
+// still returns the ordered item_id list plus book metadata.
+function parseEpisodeDirectory(payload, seriesId) {
+  const sid = String(seriesId);
+  if (!payload || typeof payload !== 'object' || Number(payload.code) !== 0 || !payload.data) {
+    throw new Error('完整分集接口返回异常');
+  }
+  const data = payload.data, info = data.book_info || {};
+  if (info.book_id != null && String(info.book_id) !== sid) throw new Error('完整分集返回的剧集与请求不一致');
+  const rows = data.item_data_list;
+  if (!Array.isArray(rows) || !rows.length) throw new Error('完整分集列表为空');
+  const vids = rows.map(row => String(row?.item_id ?? ''));
+  if (vids.some(vid => !/^\d{1,30}$/.test(vid)) || new Set(vids).size !== vids.length) {
+    throw new Error('完整分集编号无效或重复');
+  }
+  const title = typeof info.book_name === 'string' && info.book_name.trim() ? info.book_name.trim() : '未命名短剧';
+  const cover = compatibleCoverUrl(typeof info.thumb_url === 'string' ? info.thumb_url
+    : typeof info.expand_thumb_url === 'string' ? info.expand_thumb_url : '');
+  const episodes = vids.map((vid, index) => ({
+    vid, vid_index: index + 1,
+    title: typeof rows[index].title === 'string' ? rows[index].title : '',
+    series_id: sid, series_title: title, cover,
+  }));
+  return {
+    series_id: sid, series_title: title, cover,
+    description: typeof info.abstract === 'string' ? info.abstract : '',
+    total: episodes.length, episodes, source: 'directory',
+  };
+}
+
+async function fetchEpisodeListFromDirectory(seriesId, { deadline = 0, signal } = {}) {
+  const { signedDirectoryRequest } = require('./app-source');
+  let lastError = null;
+  for (const host of ['a', 'b']) {
+    throwIfAborted(signal);
+    const remaining = deadline ? deadline - Date.now() : 15000;
+    if (remaining <= 0) throw new Error('请求超时');
+    try {
+      const request = signedDirectoryRequest(seriesId, { host });
+      const response = await axios.get(request.url, {
+        headers: request.headers, timeout: Math.min(10000, remaining), signal,
+        responseType: 'text', transformResponse: [data => data], maxRedirects: 0,
+        maxContentLength: API_MAX_RESPONSE_BYTES, validateStatus: () => true,
+      });
+      if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
+      const raw = typeof response.data === 'string' ? response.data : '';
+      if (!raw.trim()) throw new Error('接口返回空响应（HTTP 200）');
+      let payload;
+      try { payload = JSON.parse(raw); } catch { throw new Error('完整分集响应不是合法 JSON'); }
+      return parseEpisodeDirectory(payload, seriesId);
+    } catch (error) {
+      throwIfAborted(signal);
+      if (error?.code === 'ERR_CANCELED' || /aborted|canceled|timeout|ECONNABORTED|ETIMEDOUT/i.test(String(error?.message || ''))) {
+        // A raw transport abort must stay readable; callers and the UI show this text.
+        lastError = new Error('加载超时或连接中断');
+      } else {
+        lastError = error;
+      }
+    }
+  }
+  throw lastError || new Error('完整分集接口暂不可用');
+}
+
 async function fetchEpisodeListFresh(seriesId, { deadline = 0, signal } = {}) {
   let webError;
   try {
@@ -526,7 +591,7 @@ async function fetchEpisodeListFresh(seriesId, { deadline = 0, signal } = {}) {
   }
   // 官网页不再下发明文数字分集编号（2026-11-27 起只有 v1_ 不透明标识，且只给 3 个），
   // 备用接口必须带 V5 签名才返回完整分集；未签名请求一律 HTTP 200 空正文。
-  let j;
+  let j, legacyError;
   try {
     const request = require('./app-source').signedEpisodeListRequest(seriesId);
     j = await apiCall(request, 3, 25000, deadline, signal);
@@ -534,7 +599,15 @@ async function fetchEpisodeListFresh(seriesId, { deadline = 0, signal } = {}) {
     // A cancelled fallback request must stay a cancellation, not become a
     // generic "both sources failed" message the caller would retry.
     throwIfAborted(signal);
-    throw new Error(`获取分集失败：官网数据源（${webError.message}），备用接口（${e.message || '请求失败'}）`);
+    legacyError = e;
+  }
+  if (legacyError) {
+    try {
+      return await fetchEpisodeListFromDirectory(seriesId, { deadline, signal });
+    } catch (directoryError) {
+      throwIfAborted(signal);
+      throw new Error(`获取分集失败：官网数据源（${webError.message}），备用接口（${legacyError.message || '请求失败'}），完整目录（${directoryError.message || '请求失败'}）`);
+    }
   }
   if (!j || j.code !== 0) {
     throw new Error("detail API 失败: " + JSON.stringify(j || {}).slice(0, 200));

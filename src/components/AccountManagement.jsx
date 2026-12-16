@@ -214,7 +214,7 @@ export default function AccountManagement({ active = true, loginOnly = false, au
   return <div className="account-page">
     <div className="account-page-header">
       <User size={22} />
-      <div><h2>登录账号</h2><p>管理红果账号与观看记录；登录状态不会替代平台会员或解锁权益。</p></div>
+      <div><h2>登录账号</h2><p>管理红果账号与观看记录；登录后观看进度会自动同步到红果账号，可在手机端继续播放。登录状态不会替代平台会员或解锁权益。</p></div>
     </div>
     <div id="hongguo-account-panel" role="tabpanel" aria-labelledby="hongguo-account-tab" hidden={source !== 'hongguo'}>
       {!account && <div className="account-web-login"><button className="btn btn-outline" disabled={busy} onClick={async () => { try { const result = await window.electronAPI.openAccountWebLogin(); if (!result?.success) throw new Error(result?.error || '打开官网登录失败'); } catch(e) { setError(e.message); } }}>使用官网登录</button><p>手机提示二维码无效时，可打开官网并使用官网当前提供的登录方式。</p></div>}
@@ -229,6 +229,11 @@ export default function AccountManagement({ active = true, loginOnly = false, au
           <span>APP 观看记录</span>
           <strong>{sessionValidity === 'unavailable' && !rows.length ? '未读取' : historyLoading && !rows.length ? '读取中' : `${rows.length} 部`}</strong>
           <small>最近 50 部；不会批量导入本机记录</small>
+        </div>
+        <div className="account-summary">
+          <span>播放进度同步</span>
+          <strong>{account.progressSync?.lastErrorCode ? '稍后重试' : '已开启'}</strong>
+          <small>观看时自动上传播放进度，约每 30 秒一次；切换分集或播完时也会同步。</small>
         </div>
         <div className="account-page-actions">
           <button className="btn btn-outline" type="button" disabled={busy || historyLoading} onClick={async () => {

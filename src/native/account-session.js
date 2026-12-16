@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { signedAccountRequest, requestJson } = require('./app-source');
+const { signedAccountRequest, signedProgressUploadRequest, requestJson } = require('./app-source');
 const { getPlaybackDevice } = require('./playback-device');
 const { abortError, throwIfAborted, boundedSignal } = require('./request-signal');
 const { stripMarkupText } = require('./plain-text');
@@ -138,6 +138,40 @@ function parseHistory(payload) {
       duration: seconds(row?.duration ?? row?.current_total_time),
       updatedAt: rawTime > 0 && rawTime < 10_000_000_000 ? rawTime * 1000 : rawTime,
       total: Math.max(0, Number(row?.episode_cnt || row?.episode_count) || 0),
+      account: true,
+    };
+  }).filter(Boolean)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((row, index, list) => list.findIndex(item => item.series_id === row.series_id) === index)
+    .slice(0, 50);
+}
+
+// Cloud video progress rows from /reading/bookapi/read_progress/list/v1/.
+// The endpoint keeps the video list at top-level `video_data` next to an empty
+// `data` array on some builds; accept both shapes and keep millisecond math exact.
+function parseProgressRows(payload) {
+  if (!payload || typeof payload !== 'object') throw new Error('云端观看记录格式已变化');
+  if (payload.code !== undefined && Number(payload.code) !== 0) throw new Error('云端观看记录暂不可用');
+  const rows = Array.isArray(payload.video_data) ? payload.video_data
+    : Array.isArray(payload.data?.video_data) ? payload.data.video_data : null;
+  if (!rows) throw new Error('云端观看记录格式已变化');
+  return rows.map(row => {
+    if (row?.is_delete) return null;
+    const seriesId = String(row?.series_id || row?.book_id || '').trim();
+    const episodeId = String(row?.vid || row?.item_id || '').trim();
+    if (!/^\d{1,30}$/.test(seriesId) || !/^\d{1,30}$/.test(episodeId)) return null;
+    const rawIndex = Number(row?.vid_index);
+    const rawTime = Number(row?.last_watch_time || row?.read_timestamp_ms) || 0;
+    return {
+      series_id: seriesId,
+      series_title: cleanText(row?.series_title || row?.book_name),
+      cover: cleanCover(row?.series_cover_url || row?.thumb_url || row?.cover),
+      episode_id: episodeId,
+      vid_index: Number.isSafeInteger(rawIndex) && rawIndex > 0 ? rawIndex : 0,
+      currentTime: Math.max(0, (Number(row?.current_play_time ?? row?.current_play_position) || 0) / 1000),
+      duration: Math.max(0, (Number(row?.current_total_time ?? row?.duration) || 0) / 1000),
+      updatedAt: rawTime > 0 && rawTime < 10_000_000_000 ? rawTime * 1000 : rawTime,
+      total: Math.max(0, Number(row?.episode_count || row?.episode_cnt) || 0),
       account: true,
     };
   }).filter(Boolean)
@@ -329,6 +363,9 @@ function createAccountService({
   let retryAt = 0;
   let loginController = null;
   let sessionController = new AbortController();
+  let progressSync = { lastAttemptAt: 0, lastSuccessAt: 0, lastErrorCode: '' };
+  let lastProgressUpload = { episodeId: '', at: 0, positionMs: -1 };
+  let uploadChain = Promise.resolve();
 
   const publicAccount = extra => ({
     success: true, signedIn: !!profile && !!credentials, account: profile ? { ...profile } : null,
@@ -336,6 +373,8 @@ function createAccountService({
     deviceAssociation: { status: credentials?.deviceId && credentials?.installId && credentials?.cdid ? 'linked' : 'unlinked',
       kind: 'local-only', platformVerified: false },
     playbackAuthorization: 'unverified',
+    progressSync: { enabled: !!(credentials && profile), lastAttemptAt: progressSync.lastAttemptAt,
+      lastSuccessAt: progressSync.lastSuccessAt, lastErrorCode: progressSync.lastErrorCode },
     ...(storageWarning ? { storageWarning } : {}), ...extra,
   });
 
@@ -347,6 +386,8 @@ function createAccountService({
     profile = null;
     history = [];
     historyLoaded = false;
+    progressSync = { lastAttemptAt: 0, lastSuccessAt: 0, lastErrorCode: '' };
+    lastProgressUpload = { episodeId: '', at: 0, positionMs: -1 };
     sessionValidity = validity;
     checkedAt = now();
     expiresAt = null;
@@ -383,20 +424,26 @@ function createAccountService({
     });
   }
 
-  async function accountJson(targetCredentials, apiPath, params = {}, signal) {
+  const ACCOUNT_READ_PATHS = new Set([
+    '/reading/bookapi/read_history/list/v1/',
+    '/reading/bookapi/read_progress/list/v1/',
+    '/reading/bookapi/multi-detail/v1/',
+  ]);
+  async function accountJson(targetCredentials, apiPath, params = {}, signal,
+    preserveLargeIntegerFields = ['vid', 'video_id', 'item_id']) {
     const signed = signedAccountRequest(apiPath, params, {
       device_id: targetCredentials.deviceId, iid: targetCredentials.installId, cdid: targetCredentials.cdid,
     });
     const url = new URL(signed.url);
-    // The existing history integration is the only App credential consumer.
-    if (url.origin !== 'https://api5-normal-sinfonlinea.fqnovel.com' || url.pathname !== '/reading/bookapi/read_history/list/v1/') {
+    // Only these read-only App endpoints may receive the account Cookie.
+    if (url.origin !== 'https://api5-normal-sinfonlinea.fqnovel.com' || !ACCOUNT_READ_PATHS.has(url.pathname)) {
       throw accountError('SECURITY_BLOCKED');
     }
     const request = boundedSignal(signal ? AbortSignal.any([signal, sessionController.signal]) : sessionController.signal, 12000);
     try {
       return await waitOperation(accountRequest(signed.url, {
         method: 'GET', headers: { ...signed.headers, Cookie: new CookieJar(targetCredentials.cookie, targetCredentials.cookieMetadata, now).header() },
-        preserveLargeIntegerFields: ['vid', 'video_id', 'item_id'],
+        preserveLargeIntegerFields,
       }, Date.now() + 12000, request.signal), request.signal);
     } finally { request.dispose(); }
   }
@@ -558,10 +605,39 @@ function createAccountService({
     profile = verified.profile; history = []; historyLoaded = false;
     checkedAt = now(); expiresAt = verified.expiresAt; lastErrorCode = ''; retryAt = 0; sessionValidity = 'valid';
     generation++;
+    progressSync = { lastAttemptAt: 0, lastSuccessAt: 0, lastErrorCode: '' };
+    lastProgressUpload = { episodeId: '', at: 0, positionMs: -1 };
     saveSession(credentials, true);
     login = null;
     restorePromise = Promise.resolve(publicAccount());
     return publicAccount({ status: 'signed-in' });
+  }
+
+  async function uploadProgress(current, payload, token) {
+    const signed = signedProgressUploadRequest({
+      device_id: current.deviceId, iid: current.installId, cdid: current.cdid,
+    }, payload);
+    const url = new URL(signed.url);
+    if (url.origin !== 'https://api5-normal-sinfonlinea.fqnovel.com'
+      || url.pathname !== '/reading/bookapi/read_progress/upload/v1/') throw accountError('SECURITY_BLOCKED');
+    const jar = new CookieJar(current.cookie, current.cookieMetadata, now);
+    const request = boundedSignal(sessionController.signal, 12000);
+    try {
+      const response = await waitOperation(accountRequest(url.href, {
+        method: 'POST', headers: { ...signed.headers, Cookie: jar.header() }, data: signed.body,
+        preserveLargeIntegerFields: ['book_id', 'item_id', 'vid_index'],
+      }, Date.now() + 12000, request.signal), request.signal);
+      if (token !== generation) return null;
+      if (!response || Number(response.code) !== 0) throw accountError('ACCOUNT_RESPONSE_INVALID');
+      return true;
+    } finally { request.dispose(); }
+  }
+
+  function progressUploadErrorCode(error) {
+    if (error?.status === 401) return 'ACCOUNT_EXPIRED';
+    if (error?.status === 403) return 'ACCOUNT_UNAUTHORIZED';
+    if (error?.code === 'EMPTY_RESPONSE') return 'ACCOUNT_RESPONSE_INVALID';
+    return ACCOUNT_MESSAGES[error?.code] ? error.code : 'NETWORK_DISCONNECTED';
   }
 
   const service = {
@@ -819,11 +895,50 @@ function createAccountService({
         current = credentials = { ...credentials, deviceId: identity.device_id, installId: identity.iid, cdid: identity.cdid };
         saveSession(credentials);
       }
-      const rows = parseHistory(await accountJson(current, '/reading/bookapi/read_history/list/v1/', {
-        book_type: '2', limit: '0', offset: '0', last_min_read_timestamp_ms: '0',
-        full_field: 'true', is_first_load: 'true', query_soft_deleted: 'false',
-      }, signal));
+      let rows = null, fromProgress = false;
+      try {
+        rows = parseProgressRows(await accountJson(current, '/reading/bookapi/read_progress/list/v1/', {
+          book_types: '2', limit: '50', offset: '0',
+        }, signal, ['series_id', 'vid', 'book_id']));
+        fromProgress = true;
+      } catch (error) {
+        if (signal?.aborted) throw abortError(signal);
+        // Logout / session replacement aborts the in-flight request; that must stay a
+        // cancellation instead of silently falling through to another endpoint.
+        if (error?.code === 'ERR_CANCELED') throw error;
+        rows = null;
+      }
+      if (rows === null) {
+        rows = parseHistory(await accountJson(current, '/reading/bookapi/read_history/list/v1/', {
+          book_type: '2', limit: '0', offset: '0', last_min_read_timestamp_ms: '0',
+          full_field: 'true', is_first_load: 'true', query_soft_deleted: 'false',
+        }, signal));
+      }
       if (token !== generation) return publicAccount({ results: [] });
+      if (fromProgress && rows.length) {
+        try {
+          const ids = [...new Set(rows.map(row => row.series_id))];
+          const payload = await accountJson(current, '/reading/bookapi/multi-detail/v1/', {
+            book_id: ids.join(','), book_type: '2',
+          }, signal, ['book_id']);
+          if (token !== generation) return publicAccount({ results: [] });
+          const details = Array.isArray(payload?.data) ? payload.data : [];
+          const byId = new Map(details.map(row => [String(row?.book_id || ''), row]));
+          rows = rows.map(row => {
+            const detail = byId.get(row.series_id);
+            if (!detail) return row;
+            const title = cleanText(detail.book_name || detail.series_title);
+            return {
+              ...row,
+              series_title: title || row.series_title,
+              cover: cleanCover(detail.thumb_url || detail.expand_thumb_url || detail.cover_url || detail.cover) || row.cover,
+            };
+          });
+        } catch (error) {
+          if (signal?.aborted) throw abortError(signal);
+          if (error?.code === 'ERR_CANCELED') throw error;
+        }
+      }
       history = rows.map(row => ({
         ...row,
         series_title: row.series_title || `剧集 ${row.series_id}`,
@@ -840,6 +955,71 @@ function createAccountService({
       return publicAccount({ results: history.map(row => ({ ...row })) });
     },
 
+    // Upload playback progress to the signed-in account so the phone App and other
+    // devices can resume. Anonymous playback is untouched; failures never block saving
+    // the local watch history. Same-episode uploads are throttled to one per 30s.
+    async reportProgress(progress = {}, options = {}) {
+      try {
+        await ensureRestored();
+        const current = credentials;
+        if (!current || !profile) return { success: true, skipped: true, reason: 'not-signed-in' };
+        if (sessionValidity === 'expired' || sessionValidity === 'invalid') {
+          return { success: true, skipped: true, reason: 'session-invalid' };
+        }
+        if (!current.deviceId || !current.installId || !current.cdid) {
+          return { success: true, skipped: true, reason: 'device-missing' };
+        }
+        const sid = String(progress.seriesId || ''), eid = String(progress.episodeId || '');
+        const vidIndex = Number(progress.vidIndex);
+        if (!/^\d{1,30}$/.test(sid) || !/^\d{1,30}$/.test(eid) || !Number.isInteger(vidIndex) || vidIndex < 1) {
+          return { success: false, errorCode: 'ACCOUNT_RESPONSE_INVALID', error: '播放进度信息无效' };
+        }
+        const seconds = Number(progress.currentTime);
+        if (!Number.isFinite(seconds) || seconds < 0) {
+          return { success: false, errorCode: 'ACCOUNT_RESPONSE_INVALID', error: '播放进度信息无效' };
+        }
+        const rawDuration = Number(progress.duration);
+        const positionMs = Math.round(seconds * 1000);
+        const durationMs = Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration * 1000) : 0;
+        const rawUpdatedAt = Number(progress.updatedAt);
+        const timestamp = Number.isFinite(rawUpdatedAt) && rawUpdatedAt > 0 ? Math.trunc(rawUpdatedAt) : now();
+        const episodeCount = Math.max(0, Math.min(999999, Math.trunc(Number(progress.episodeCount) || 0)));
+        const force = options.force === true || progress.ended === true;
+        if (!force && lastProgressUpload.episodeId === eid && now() - lastProgressUpload.at < 30000) {
+          return { success: true, throttled: true };
+        }
+        lastProgressUpload = { episodeId: eid, at: now(), positionMs };
+        const payload = { books: [{
+          book_id: sid, item_id: eid, vid_index: vidIndex,
+          current_play_time: positionMs, current_total_time: durationMs,
+          episode_count: episodeCount, read_timestamp_ms: timestamp, book_type: 2,
+          progress_rate: durationMs > 0 ? String(Math.min(1, Math.max(0, positionMs / durationMs))) : '0',
+          player_cumulative_total_duration: positionMs,
+        }], write_mode: 1 };
+        const token = generation;
+        progressSync.lastAttemptAt = now();
+        const job = async () => {
+          if (token !== generation) return { success: true, skipped: true, reason: 'session-changed' };
+          try {
+            const stored = await uploadProgress(current, payload, token);
+            if (token !== generation || stored === null) return { success: true, skipped: true, reason: 'session-changed' };
+            progressSync.lastSuccessAt = now(); progressSync.lastErrorCode = '';
+            return { success: true };
+          } catch (error) {
+            if (token !== generation) return { success: true, skipped: true, reason: 'session-changed' };
+            const errorCode = progressUploadErrorCode(error);
+            progressSync.lastErrorCode = errorCode;
+            return { success: false, errorCode, error: ACCOUNT_MESSAGES[errorCode] || '播放进度同步失败' };
+          }
+        };
+        const run = uploadChain.then(job, job);
+        uploadChain = run.then(() => {}, () => {});
+        return run;
+      } catch (error) {
+        return { success: false, errorCode: 'ACCOUNT_RESPONSE_INVALID', error: safeMessage(error, '播放进度同步失败') };
+      }
+    },
+
     row(seriesId) {
       return history.find(row => row.series_id === String(seriesId)) || null;
     },
@@ -848,6 +1028,6 @@ function createAccountService({
 }
 
 module.exports = {
-  createAccountService, secureSessionStore, parseQr, parsePassportProfile, parseHistory, safeMessage,
+  createAccountService, secureSessionStore, parseQr, parsePassportProfile, parseHistory, parseProgressRows, safeMessage,
   CookieJar,
 };

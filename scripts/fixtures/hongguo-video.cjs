@@ -8,16 +8,86 @@ const { browseList, readRouterData } = require('../../src/native/catalog');
 const hongguo = require('../../src/native/hongguo');
 const { isPublicMediaUrl, webMediaRequestOptions } = require('../../src/native/web-media-guard');
 
-async function requestPublic(url, responseType, maxContentLength) {
+async function requestPublic(url, responseType, maxContentLength, headers, timeout) {
+  const official = new URL(url).origin === 'https://hongguoduanju.com';
+  const trustedModes = official ? [true, false] : [false];
   let lastError;
-  for (const trustedOfficialDns of [true, false]) {
+  for (const trustedOfficialDns of trustedModes) {
     try {
       return await axios.get(url, { ...webMediaRequestOptions(url, { trustedOfficialDns }),
-        timeout: 15000, maxContentLength, responseType,
-        headers: { 'User-Agent': hongguo.WEB_UA, Referer: hongguo.WEB_REFERER } });
+        timeout: timeout || (responseType === 'arraybuffer' ? 60000 : 15000), maxContentLength, responseType,
+        headers: headers || { 'User-Agent': hongguo.WEB_UA, Referer: hongguo.WEB_REFERER } });
     } catch (error) { lastError = error; }
   }
   throw lastError;
+}
+
+// The official player page has answered with a bot-challenge shell since
+// 2026-12-16. The signed App directory + playback endpoints still return a
+// genuine public complete episode; use those as the real-footage fallback.
+async function downloadAppMedia(candidates, directory) {
+  for (const series of candidates.slice(0, 4)) {
+    const sid = String(series.series_id);
+    let detail;
+    try {
+      detail = await hongguo.fetchEpisodeList(sid, { force: true });
+    } catch (error) {
+      console.warn('Hongguo app-media candidate unavailable: ' + JSON.stringify({ seriesId: sid, stage: 'episodes',
+        reason: error.code || 'UNAVAILABLE', status: error.response?.status || null }));
+      continue;
+    }
+    const episodes = Array.isArray(detail?.episodes) ? detail.episodes : [];
+    if (!episodes.length) continue;
+    const indexes = episodes.map((_, index) => index);
+    for (let i = indexes.length - 1; i > 0; i--) {
+      const next = randomInt(i + 1);
+      [indexes[i], indexes[next]] = [indexes[next], indexes[i]];
+    }
+    for (const index of indexes.slice(0, 3)) {
+      const episode = episodes[index];
+      let stage = 'play-url';
+      try {
+        const play = await hongguo.fetchPlayUrlSingle(episode.vid, sid, { vidIndex: episode.vid_index });
+        if (!play?.url || !['app', 'api'].includes(play.source) || play.format === 'hls') {
+          throw Object.assign(new Error('No public App media'), { code: 'NO_PUBLIC_MEDIA' });
+        }
+        stage = 'download';
+        const headers = { 'User-Agent': play.userAgent || hongguo.UA, 'Accept-Encoding': 'identity' };
+        if (play.referer) headers.Referer = play.referer;
+        const downloaded = await requestPublic(play.url, 'arraybuffer', 64 * 1024 * 1024, headers);
+        let bytes = Buffer.from(downloaded.data);
+        if (play.contentKey) {
+          // Signed App renditions are CENC-AES-CTR encrypted; the JS chain is the
+          // production fallback, so reuse it only when its capability check passes.
+          const key = Buffer.from(String(play.contentKey).trim(), 'hex');
+          if (key.length !== 16 || !hongguo.cencCompatibility(bytes).ok) {
+            throw Object.assign(new Error('Unsupported encrypted App media'), { code: 'UNSUPPORTED_MEDIA' });
+          }
+          bytes = hongguo.decryptMp4Buffer(bytes, key);
+        }
+        if (bytes.length < 1024 || bytes.subarray(4, 8).toString() !== 'ftyp') {
+          throw Object.assign(new Error('Invalid MP4'), { code: 'INVALID_MP4' });
+        }
+        fs.mkdirSync(directory, { recursive: true });
+        const video = path.join(directory, 'hongguo-source.mp4');
+        fs.writeFileSync(video, bytes, { mode: 0o600 });
+        const provenance = { seriesId: sid, title: detail.series_title || series.series_title,
+          episodeId: String(episode.vid), episodeIndex: episode.vid_index, source: play.source,
+          quality: play.quality || '', encrypted: !!play.contentKey,
+          ...(play.contentKey ? { decryption: 'cenc-js' } : {}),
+          downloadedAt: new Date().toISOString(), bytes: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+          limitation: '官方 App 签名接口返回的公开播放直链；用于解码回归，不代表账号授权或完整分集播放验收。全程不播放音频。' };
+        fs.writeFileSync(path.join(directory, 'hongguo-source.json'), JSON.stringify(provenance, null, 2) + '\n');
+        console.log('Hongguo real-media provenance (app): ' + JSON.stringify(provenance));
+        return video;
+      } catch (error) {
+        console.warn('Hongguo app-media candidate unavailable: ' + JSON.stringify({ seriesId: sid, stage,
+          reason: error.code || 'UNAVAILABLE', status: error.response?.status || null }));
+      }
+    }
+  }
+  return null;
 }
 
 async function downloadTestMedia(directory) {
@@ -122,6 +192,8 @@ async function downloadTestMedia(directory) {
         reason: error.code || 'UNAVAILABLE', status: error.response?.status || null }));
     }
   }
+  const appVideo = await downloadAppMedia(candidates, directory);
+  if (appVideo) return appVideo;
   throw new Error('随机真实红果素材下载失败；未使用彩条或测试图替代');
 }
 

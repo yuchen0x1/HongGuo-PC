@@ -2874,6 +2874,28 @@ ipcMain.handle('get-series-episodes', async (event, seriesId, options = {}) => {
   }
 });
 
+// Upload the current playback checkpoint to the signed-in account without blocking
+// local progress saving. Nightly/normal launches create the service lazily only when
+// an encrypted account session actually exists.
+function syncAccountProgress(sid, series, vidIndex, currentTime, metadata) {
+  try {
+    if (!accountService && !fs.existsSync(path.join(app.getPath('userData'), 'account-session.bin'))) return;
+    const episode = (series.episodes || []).find(item => Number(item.vid_index) === Number(vidIndex));
+    if (!episode || !/^\d{1,30}$/.test(String(episode.vid))) return;
+    const service = getAccountService();
+    Promise.resolve(service.reportProgress({
+      seriesId: sid, episodeId: String(episode.vid), vidIndex: Number(vidIndex),
+      currentTime: Number(currentTime), duration: Number(metadata?.duration) || 0,
+      episodeCount: Math.max(Number(series.total) || 0, (series.episodes || []).length),
+      updatedAt: Date.now(), ended: metadata?.ended === true,
+    }, { force: metadata?.ended === true })).then(result => {
+      if (result?.success === false) console.warn('[Account] 播放进度同步失败:', result.errorCode || '');
+    }).catch(() => {});
+  } catch (error) {
+    console.warn('[Account] 播放进度同步暂不可用:', error.message);
+  }
+}
+
 // 断点续播
 ipcMain.handle('save-playback-position', async (event, seriesId, vidIndex, currentTime, metadata) => {  try {
     const map = store.getPlayback() || {};
@@ -2882,6 +2904,7 @@ ipcMain.handle('save-playback-position', async (event, seriesId, vidIndex, curre
     if (!series) return { success: false, error: '未找到短剧档案' };
     map[sid] = watchHistory.recordPlayback(map[sid], series, Number(vidIndex), Number(currentTime), Date.now(), metadata);
     store.savePlayback(map);
+    syncAccountProgress(sid, series, Number(vidIndex), Number(currentTime), metadata);
     return { success: true };
   } catch (error) {
     return { success: false, error: error.message };
