@@ -55,9 +55,9 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 <!-- github-release:start -->
 
-**[v6.46](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.46)** · 2026-12-05
+**[v6.47](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.47)** · 2026-12-16
 
-本次更新重做下载管理页的列表：按「剧 → 集数分段 → 分集」三级折叠展示，上千集的剧不用再一路往下拉；分集标题只保留剧名与集数，合并整部剧的剧名下拉打开时也不再卡顿。
+本次更新修复官网加固后视频无法播放的问题，并支持登录红果账号后同步播放进度：分集与取源在官网、备用接口不可用时会自动切换到完整目录线路；观看进度会自动同步到账号，方便在手机红果 App 或其他设备继续播放。
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
