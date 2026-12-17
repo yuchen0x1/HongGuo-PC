@@ -51,7 +51,8 @@ function load() {
     return { status: 200, headers: {}, data: JSON.stringify({
       code: 0,
       data: { [vid]: { video_model: JSON.stringify({
-        video_list: [{ main_url: media, codec_type: 'h264', quality_desc: '720P', encrypt_info: { encrypt: false } }],
+        video_list: [{ main_url: media, codec_type: 'h264', quality_desc: '1080P',
+          vwidth: 1080, vheight: 1920, encrypt_info: { encrypt: false } }],
       }) } },
     }) };
   };

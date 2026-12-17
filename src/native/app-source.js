@@ -707,6 +707,7 @@ async function fetchAppPlayUrlFresh(vid, options) {
     const { signal } = request;
     let deadline = overallDeadline;
     let routeId = '', selectedProfile = profile, requestElapsedMs = 0, requestCount = 0, networkRetries = 0, deviceRefreshes = 0;
+    let selectedIndex = -1;
     const observe = event => {
         const routeProfile = getPlaybackRouteProfile(event.routeId);
         const safe = { type: 'source-request', profileId: routeProfile.id, profileVersion: routeProfile.version, ...event };
@@ -739,6 +740,7 @@ async function fetchAppPlayUrlFresh(vid, options) {
                         model = singleVideo ? appVideoModel(response) : playbackModel(response, vid, upstream, options);
                         routeId = route.id;
                         selectedProfile = getPlaybackRouteProfile(routeId);
+                        selectedIndex = index;
                         if (singleVideo) validateAppModelIdentity(model, options, true);
                         if (upstream) clearResult = parseClearUpstreamModel(model, vid, options);
                         requestElapsedMs = Date.now() - started;
@@ -837,13 +839,82 @@ async function fetchAppPlayUrlFresh(vid, options) {
                 return null;
             }
         };
+        const wantedQuality = options.quality === 'auto' ? 1080 : Number.parseInt(normalizeDownloadQuality(options.quality), 10);
+        const selectedEdge = parsed => {
+            const variant = parsed?.variants?.[0] || parsed;
+            const measured = Math.min(Number(variant?.width) || 0, Number(variant?.height) || 0);
+            if (measured > 0) return measured;
+            const label = Number.parseInt(String(variant?.quality || '').match(/\d+/)?.[0] || '', 10);
+            return Number.isFinite(label) ? label : 0;
+        };
+        // A lower-resolution primary model (for example 720P from preload) can hide
+        // a 1080P rendition available from the later bundled App routes. Ask each
+        // remaining App route once inside a short bounded budget and keep the
+        // original result when none offers a higher resolution. Source-only upstream
+        // routes are never used for upgrades; protected models stay terminal.
+        const tryQualityUpgrade = async (currentEdge) => {
+            let chosen = null, chosenEdge = currentEdge;
+            for (let index = selectedIndex + 1; index < routes.length; index++) {
+                const route = routes[index];
+                if (route.kind === 'player' || route.kind === 'model') break;
+                const remaining = overallDeadline - Date.now();
+                if (remaining < 300) break;
+                const singleVideo = route.kind === 'video-model';
+                const signed = singleVideo ? videoModelRequest(identity, vid)
+                    : route.method === 'GET' ? videoTabRequest(identity, vid) : playbackRequest(payload, identity, vid, index === 1);
+                signed.headers.Connection = 'close';
+                const started = Date.now();
+                const upgradeDeadline = Math.min(started + 1500, overallDeadline);
+                requestCount++;
+                let responseReceived = false;
+                try {
+                    const response = await requestJson(signed.url, { method: signed.method, headers: signed.headers, data: signed.body }, upgradeDeadline, signal);
+                    responseReceived = true;
+                    const candidateModel = singleVideo ? appVideoModel(response) : playbackModel(response, vid, false, options);
+                    if (singleVideo) validateAppModelIdentity(candidateModel, options, true);
+                    observe({ routeId: route.id, elapsedMs: Date.now() - started, status: 200, code: '', attempt: requestCount, modelValid: true });
+                    let parsed;
+                    try { parsed = parseAppPlayModel(candidateModel, vid, options, true); }
+                    catch (_) { continue; }
+                    const edge = selectedEdge(parsed);
+                    if (edge > chosenEdge) {
+                        const candidateProfile = getPlaybackRouteProfile(route.id);
+                        chosen = { routeId: route.id, profile: candidateProfile,
+                            parsed: candidateProfile === VIDEO_MODEL_PROFILE
+                                ? { ...parsed, duration: Number(candidateModel.video_duration) } : parsed };
+                        chosenEdge = edge;
+                        if (edge >= wantedQuality) break;
+                    }
+                } catch (error) {
+                    throwIfAborted(signal);
+                    const status = Number(error.status) || 0;
+                    observe({ routeId: route.id, elapsedMs: Date.now() - started, status: responseReceived ? 200 : status,
+                        code: responseReceived ? String(error.code || 'INVALID_RESPONSE') : status >= 300 ? `HTTP_${status}` : String(error.code || 'INVALID_RESPONSE'),
+                        attempt: requestCount, modelValid: false });
+                }
+            }
+            return chosen;
+        };
+        const applyUpgrade = upgrade => {
+            if (!upgrade) return null;
+            routeId = upgrade.routeId;
+            selectedProfile = upgrade.profile;
+            return ready(upgrade.parsed);
+        };
         try {
-            const parsed = parseAppPlayModel(model, vid, options, true);
-            // The single-video model states the complete episode length; keep it as
-            // independent full-length evidence for playback and download acceptance.
-            return ready(selectedProfile === VIDEO_MODEL_PROFILE
-                ? { ...parsed, duration: Number(model.video_duration) } : parsed);
+            let parsed = parseAppPlayModel(model, vid, options, true);
+            if (selectedProfile === VIDEO_MODEL_PROFILE) parsed = { ...parsed, duration: Number(model.video_duration) };
+            const currentEdge = selectedEdge(parsed);
+            if (currentEdge > 0 && currentEdge < wantedQuality) {
+                const upgraded = applyUpgrade(await tryQualityUpgrade(currentEdge));
+                if (upgraded) return upgraded;
+            }
+            return ready(parsed);
         } catch (error) {
+            if (error.code === 'QUALITY_UNAVAILABLE' && selectedIndex >= 0) {
+                const upgraded = applyUpgrade(await tryQualityUpgrade(0));
+                if (upgraded) return upgraded;
+            }
             if (error.code === 'BYTEVC2_UNSUPPORTED') {
                 const recovered = await compatPlayableModel();
                 if (recovered) return ready(recovered);
