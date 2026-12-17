@@ -1,6 +1,6 @@
 {
   "name": "hongguo-downloader",
-  "version": "6.47.0",
+  "version": "6.48.0",
   "description": "红果短剧播放与下载",
   "main": "src/native/app-entry.cjs",
   "license": "GPL-3.0",
@@ -83,7 +83,7 @@
       "!**/*.map"
     ],
     "asar": true,
-    "artifactName": "hongguo-downloader-6.47-${os}-${arch}.${ext}",
+    "artifactName": "hongguo-downloader-6.48-${os}-${arch}.${ext}",
     "win": {
       "target": [
         {
@@ -128,7 +128,7 @@
       ]
     },
     "portable": {
-      "artifactName": "${productName}-6.47-便携版.${ext}"
+      "artifactName": "${productName}-6.48-便携版.${ext}"
     },
     "nsis": {
       "include": "build/account-uninstall.nsh",
@@ -137,7 +137,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "红果短剧下载器",
-      "artifactName": "hongguo-downloader-6.47-win-x64-setup.${ext}"
+      "artifactName": "hongguo-downloader-6.48-win-x64-setup.${ext}"
     },
     "mac": {
       "target": [
