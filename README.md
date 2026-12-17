@@ -55,9 +55,9 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 <!-- github-release:start -->
 
-**[v6.47](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.47)** · 2026-12-16
+**[v6.48](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.48)** · 2026-12-17
 
-本次更新修复官网加固后视频无法播放的问题，并支持登录红果账号后同步播放进度：分集与取源在官网、备用接口不可用时会自动切换到完整目录线路；观看进度会自动同步到账号，方便在手机红果 App 或其他设备继续播放。
+本次更新集中改进画质：当默认线路只返回较低清晰度（如 720P）时，播放与下载会自动继续寻找同一集的 1080P 片源，尽量以更高清晰度观看和缓存。
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
