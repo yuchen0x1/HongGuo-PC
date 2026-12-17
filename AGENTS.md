@@ -6,6 +6,14 @@
 - 必要的并行 Git 工作树放在 `.local/worktrees/`，临时分析放在 `.local/analysis/`，备份归档放在 `backups/`，构建与验收产物沿用项目内已有目录；本地资料不得进入公开发行资产。
 - 任务结束后整理临时工作树。清理前保全独有提交、未提交修改、未跟踪文件及被忽略的有效资料，并验证备份；使用 Git 正规移除工作树。目录联接只移除链接本身，不得递归删除共享目标。
 
+## 6.48 发行
+
+- 6.48（内部 `6.48.0`）已于 2026-12-17 正式发布，标签 `v6.48`，冻结源码 `4471b76e2fb39c1f52d73a94fec17bcd833c15ee`；默认 App 线路只返回低清（如 720P）时自动补找同集更高清片源（最高 1080P）。发行回执见 `docs/release-6.48.md`。
+- 画质升档：`app-source.js` 的 `fetchAppPlayUrlFresh` 在主模型低于目标画质（自动为 1080，手动按档位）时，按 `selectedIndex` 之后顺序尝试剩余 App 线路（`preload-alternate` → `video_tab` GET → 单集 `video_model`），单请求 ≤1.5s、受 `overallDeadline`/取消约束；`player`/`model` 线路不参与，`source-only` 上游与受保护模型保持原样。升级失败/无更高清必须保留原可播结果；严格 1080P 仅在所有 App 线路都无 1080P 时才抛 `QUALITY_UNAVAILABLE`；手动固定低档位不升档。
+- 夹具注意：`scripts/check-app-source-v5.cjs` 合成片源须为 1080P（含 `vwidth`/`vheight`），写成 720P 会触发升档并改变预期结果。
+- 验证：本机单元 794/794 通过（新增 `app-source-quality-upgrade.test.cjs` 7 项）；CI 标签 Test `50063695467` 与 Windows 候选 `50063695530` 均输出「unit tests and 123 platform checks passed」，候选含隔离安装、同版本重装与 6.47.0→6.48.0 真实安装器升级；发布 `50066231557`、README 同步 `50066372970` 成功；真实取源抽查 36 个分集均为 App 1080P。
+- 仅 Windows x64；本轮未做本地安装版逐集实播与用户实机确认；播放能力仍按线路与分集逐集判断；仅 ByteVC2 分集不支持；下一轮 `previousRelease` 基线更新为 6.47.0 已完成。
+
 ## 6.47 发行
 
 - 6.47（内部 `6.47.0`）已于 2026-12-16 正式发布，标签 `v6.47`，冻结源码 `5db8dbc58844f3b6a3676a5cb5b7d98cb7f3cf35`；修复官网加固后分集/取源失败导致的无法播放，并新增登录红果账号后的播放进度同步。发行回执见 `docs/release-6.47.md`。
