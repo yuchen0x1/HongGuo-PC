@@ -55,9 +55,9 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 <!-- github-release:start -->
 
-**[v6.48](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.48)** · 2026-12-17
+**[v6.49](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.49)** · 2026-12-19
 
-本次更新集中改进画质：当默认线路只返回较低清晰度（如 720P）时，播放与下载会自动继续寻找同一集的 1080P 片源，尽量以更高清晰度观看和缓存。
+本次更新重新整理了窗口导航和主要页面布局，新增汇集继续观看、下载任务、收藏更新与热播精选的首页。宽窗口下，搜索、播放和下载管理可以同时展示内容与相关操作。
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
