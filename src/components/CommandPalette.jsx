@@ -5,6 +5,7 @@ import { readSearchHistory } from '../searchHistory';
 import { readLocalLibrary } from '../localLibrary';
 
 const PAGES = [
+  ['home', '首页', Home],
   ['browse', '发现短剧', Home],
   ['feed', '热播推荐', Film],
   ['download', '搜索与下载', Search],

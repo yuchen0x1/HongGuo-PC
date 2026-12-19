@@ -10,24 +10,40 @@ assert.ok(pagesSource && menusSource);
 assert.doesNotMatch(pagesSource + menusSource, /\$\{|JSON\.stringify/, 'audit selection programs must stay literal, not sanitized dynamic code');
 const pages = vm.runInNewContext(`${pagesSource}; pageActions`);
 const menus = vm.runInNewContext(`${menusSource}; playerMenuActions`);
-const expected = ['browse', 'feed', 'download', 'player', 'history', 'calendar', 'manager', 'account', 'announcements', 'settings'];
+const expected = ['home', 'browse', 'feed', 'download', 'player', 'history', 'calendar', 'manager', 'account', 'announcements', 'settings'];
 assert.deepEqual(Array.from(pages.keys()), expected);
 assert.equal(pages.get("settings']; throw new Error('injected') //"), undefined);
+const groupPage = { home: 'home', browse: 'browse', feed: 'browse', download: 'download', player: 'player', history: 'history', calendar: 'history', manager: 'manager', account: 'account', announcements: 'settings', settings: 'settings' };
+const tabPages = new Set(['browse', 'feed', 'history', 'calendar', 'announcements', 'settings']);
 let programs = 0;
 for (const [id, actions] of pages) {
   const index = expected.indexOf(id);
   for (const kind of ['sidebar', 'compact', 'toolbar']) {
-    let clicked = -1;
-    const buttons = expected.map((_id, i) => ({ click() { clicked = i; } }));
+    let clicked = false;
+    const button = { click() { clicked = true; } };
     const document = {
       querySelectorAll(selector) {
-        assert.equal(selector, { sidebar: '.sidebar-menu .sidebar-item', compact: '.compact-navigation button', toolbar: '#toolbar-page-menu button' }[kind]);
-        return buttons;
+        assert.equal(kind, 'toolbar');
+        assert.equal(selector, '#toolbar-page-menu [role="menuitem"]');
+        return expected.map((_id, i) => i === index ? button : { click() {} });
       },
-      querySelector(selector) { assert.equal(selector, '.sidebar-footer .sidebar-item'); return buttons[9]; },
+      querySelector(selector) {
+        const scope = kind === 'sidebar' ? (['account', 'announcements', 'settings'].includes(id) ? '.sidebar-footer' : '.sidebar-menu') : '.compact-navigation';
+        assert.equal(selector, `${scope} [data-nav-page="${groupPage[id]}"]`);
+        return button;
+      },
     };
     vm.runInNewContext(actions[kind], { document });
-    assert.equal(clicked, index, `${kind}/${id}`); programs++;
+    assert.equal(clicked, true, `${kind}/${id}`); programs++;
+  }
+  assert.equal(!!actions.tab, tabPages.has(id), `group tab/${id}`);
+  if (actions.tab) {
+    let clicked = false;
+    vm.runInNewContext(actions.tab, { document: { querySelector(selector) {
+      assert.equal(selector, `.page-tabs [data-page-tab="${id}"]`);
+      return { click() { clicked = true; } };
+    } } });
+    assert.equal(clicked, true, `tab/${id}`); programs++;
   }
   for (const hidden of [true, false]) {
     const value = vm.runInNewContext(actions.visible, { document: { querySelector(selector) {

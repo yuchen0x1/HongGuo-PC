@@ -59,7 +59,17 @@ function mountApp() {
   const render = () => { cursor = 0; tree = context.module.exports.default(); pending.splice(0).forEach(fn => fn()); };
   render();
   return { render, request(payload) { navigateEvent({ page: 'player', payload }); render(); },
-    navigate(id) { nodes().find(n => n.type === 'button' && n.props.key === id).props.onClick(); render(); },
+    navigate(id) {
+      let button = nodes().find(n => n.type === 'button' && n.props['data-nav-page'] === id);
+      if (!button) {
+        const group = { feed: 'discover', history: 'activity', calendar: 'activity', announcements: 'settings' }[id];
+        button = nodes().find(n => n.type === 'button' && n.props['data-nav-group'] === group);
+      }
+      assert(button, `navigation group for ${id} must exist`);
+      button.props.onClick(); render();
+      const tab = nodes().find(n => n.type === 'button' && n.props['data-page-tab'] === id);
+      if (tab) { tab.props.onClick(); render(); }
+    },
     player: () => nodes().find(n => n.type === './components/Player') };
 }
 

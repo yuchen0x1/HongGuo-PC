@@ -303,3 +303,224 @@
   .poster-skeleton > div { animation: none; }
 }
 
+/* UI V7：压低发现页首屏控件高度，低频筛选进入浮层。 */
+.browse-container {
+  max-width: var(--content-wide);
+}
+.browse-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+.browse-title {
+  align-items: center;
+  gap: 12px;
+  min-width: 260px;
+}
+.browse-title > div {
+  min-width: 0;
+}
+.browse-title h2 {
+  margin: 0;
+}
+.browse-title .page-description {
+  margin-top: 3px;
+}
+.browse-stat {
+  order: 0;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+}
+.browse-header-right,
+:root[data-theme="dark"] .browse-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.browse-header-right .btn {
+  min-height: 36px;
+}
+.browse-filter-menu {
+  position: relative;
+  z-index: 20;
+}
+.browse-filter-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.browse-filter-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.browse-filter-menu[open] > summary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.browse-filter-count {
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.browse-filter-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(70vh, 480px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-lg);
+}
+.browse-filter-popover .source-control {
+  width: 100%;
+  justify-content: space-between;
+}
+.browse-filter-popover .source-control select {
+  flex: 1;
+  min-width: 0;
+}
+.browse-filter-popover .browse-completion-filter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  margin: 0;
+  align-items: center;
+}
+.browse-filter-popover .browse-completion-filter select {
+  width: 100%;
+  height: 36px;
+}
+.browse-filter-popover .browse-completion-filter > span {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+.browse-filter-note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+}
+.browse-source-note {
+  margin: 0 0 8px;
+  line-height: 1.55;
+}
+.browse-cats {
+  gap: 18px;
+  margin-bottom: 8px;
+  border-bottom: 0;
+}
+.browse-cats + .browse-cats {
+  margin-top: -2px;
+}
+.browse-cat {
+  padding: 8px 0;
+}
+.browse-nav-label {
+  padding-top: 8px;
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+}
+.browse-genres {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 1px 1px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.browse-genres::-webkit-scrollbar {
+  display: none;
+}
+.browse-genres > button {
+  flex: 0 0 auto;
+}
+@media (max-width: 500px) {
+  .browse-genres {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+.genre-chip {
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+}
+.browse-grid,
+.poster-skeletons {
+  gap: 22px 18px;
+}
+.browse-cover {
+  box-shadow: none;
+}
+.browse-card:hover .browse-cover {
+  transform: translateY(-2px);
+}
+.browse-card-title {
+  margin-top: 8px;
+  font-size: var(--fs-card);
+  line-height: 1.45;
+}
+.browse-card-heat,
+.browse-completion-label,
+.browse-tag {
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 1200px) {
+  .browse-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .browse-header-right {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 680px) {
+  .browse-title {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+  }
+  .browse-header-right {
+    width: 100%;
+  }
+  .browse-filter-menu {
+    margin-left: auto;
+  }
+  .browse-filter-popover {
+    position: fixed;
+    top: 96px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .browse-grid,
+  .poster-skeletons {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    gap: 20px 12px;
+  }
+}
+

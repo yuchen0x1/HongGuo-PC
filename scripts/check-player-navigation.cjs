@@ -30,8 +30,19 @@ const nodes = () => {
   visit(tree); return out;
 };
 const navigate = id => {
-  const button = nodes().find(node => node.type === 'button' && node.props.key === id);
-  assert(button, id); button.props.onClick(); render();
+  const buttonFor = (attribute, value) => nodes().find(node => node.type === 'button' && node.props[attribute] === value);
+  let button = buttonFor('data-nav-page', id) || buttonFor('data-page-tab', id);
+  if (!button) {
+    const group = { feed: 'discover', calendar: 'activity', announcements: 'settings' }[id];
+    assert(group, `navigation group for ${id}`);
+    button = buttonFor('data-nav-group', group);
+    assert(button, `navigation entry for ${id}`);
+    button.props.onClick(); render();
+    button = buttonFor('data-page-tab', id);
+  }
+  assert(button, `page entry for ${id}`);
+  button.props.onClick(); render();
+  assert(nodes().some(node => node.type === 'main' && node.props['data-page'] === id && !node.props.hidden), `${id} is reachable`);
 };
 const players = () => nodes().filter(node => node.type === './components/Player');
 render();

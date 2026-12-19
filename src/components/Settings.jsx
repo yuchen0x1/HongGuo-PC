@@ -422,6 +422,7 @@ function SettingsPage({ active = true, preview = false, appInfo = null }) {
           ? (matchingAnchors.length > 0 ? `找到 ${matchingAnchors.length} 个设置分类，按 Enter 跳转到第一个结果` : '没有匹配的设置分类；试试其他关键词，或按 Esc 清除')
           : '输入关键词筛选设置分类'}
       </div>
+      <div className={`settings-workspace ${matchingAnchors.length ? '' : 'no-nav'}`}>
       <nav className="settings-quicknav" aria-label="设置分类" hidden={!matchingAnchors.length}>
         {matchingAnchors.map((anchor) => (
           <button key={anchor.id} type="button"
@@ -433,6 +434,7 @@ function SettingsPage({ active = true, preview = false, appInfo = null }) {
         ))}
       </nav>
 
+      <div className="settings-content">
       {!matchingAnchors.length && <div className="settings-search-empty">
         <p>没有匹配的设置，未保存的修改仍会保留。</p>
         <button type="button" className="btn btn-outline" onClick={clearSearch}>显示全部设置</button>
@@ -656,6 +658,8 @@ function SettingsPage({ active = true, preview = false, appInfo = null }) {
         {readbackNotice && <p className="settings-hint" role="status">{readbackNotice}</p>}
         {saveError && !proxyOpen && <p className="alert alert-error" role="alert">{saveError}</p>}
       </fieldset>
+      </div>
+      </div>
 
       {proxyOpen && proxyDraft && (
         <div className="proxy-modal-mask" onClick={() => !saving && closeProxy()}>

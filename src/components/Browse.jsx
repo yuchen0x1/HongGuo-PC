@@ -3,7 +3,7 @@ import useDialogKeyboard from './useDialogKeyboard';
 import './Browse.css';
 import useMediaSources from './useMediaSources';
 import { mediaSourceLabel } from './mediaSourcesModel.mjs';
-import { Film, RefreshCw, ExternalLink, Download, Play, Check, X, Search, Heart } from './icons';
+import { Film, RefreshCw, ExternalLink, Download, Play, Check, X, Search, Heart, Filter as FilterIcon } from './icons';
 import { isSubmitKey, parseEpisodeRange } from './episodeRange';
 import SeasonSwitcher from './SeasonSwitcher';
 import { rememberCatalogTitles } from '../searchHistory';
@@ -550,22 +550,40 @@ function Browse({ onNavigate, active = true }) {
       <div className="browse-header">
         <div className="browse-title">
           <div><h2>发现短剧</h2><p className="page-description">挑一部喜欢的，让故事继续。</p></div>
+          {meta.total > 0 && <span className="browse-stat">共 {meta.total} 部</span>}
         </div>
         <div className="browse-header-right">
           <label className="source-control">来源<select className="input-field" aria-label="短剧来源" value={source} onChange={(e) => switchSource(e.target.value)}>{mediaSources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
-          {source === 'hongguo' && <label className="source-control">目录线路<select className="input-field" aria-label="红果目录线路" value={catalogChannel} onChange={(e) => switchCatalogChannel(e.target.value)}><option value="app">App（快速 · 部分片单）</option><option value="web">官网（完整目录）</option></select></label>}
           <button className="btn btn-primary" onClick={() => onNavigate('download')}><Search size={15} />搜索短剧</button>
           <button className="btn btn-outline" disabled={loading || sourcesLoading || meta.cursorExpired || page !== displayedPage || !hasNextBatch} onClick={() => gotoPage(displayedPage + 1)}><RefreshCw size={15} />换一批</button>
           <button className="btn btn-outline" disabled={loading || sourcesLoading} onClick={refreshList}><RefreshCw size={15} />刷新片单</button>
-          {meta.total > 0 && <span className="browse-stat">共 {meta.total} 部</span>}
-          {source === 'hongguo' && catalogChannel === 'web' && sourceUrl && <button className="btn btn-outline" onClick={showBrowser}>
-            <ExternalLink size={15} />
-            打开来源页面
-          </button>}
+          <details className="browse-filter-menu">
+            <summary className="btn btn-outline">
+              <FilterIcon size={15} />筛选
+              {(source === 'hongguo' && catalogChannel === 'web' || completion !== 'all') && <span className="browse-filter-count">已启用</span>}
+            </summary>
+            <div className="browse-filter-popover">
+              {source === 'hongguo' && <label className="source-control">目录线路<select className="input-field" aria-label="红果目录线路" value={catalogChannel} onChange={(e) => switchCatalogChannel(e.target.value)}><option value="app">App（快速 · 部分片单）</option><option value="web">官网（完整目录）</option></select></label>}
+              <div className="browse-completion-filter">
+                <label htmlFor="browse-completion">剧集状态</label>
+                <select id="browse-completion" className="input-field" value={completion} onChange={(event) => setCompletion(event.target.value)} aria-describedby="browse-completion-hint">
+                  <option value="all">全部</option>
+                  <option value="completed">已完结</option>
+                  <option value="ongoing">更新中</option>
+                </select>
+                <span id="browse-completion-hint">仅筛选当前页</span>
+                {completion !== 'all' && <span role="status">本页 {visibleResults.length} / {results.length} 部</span>}
+              </div>
+              {source === 'hongguo' && catalogChannel === 'web' && sourceUrl && <button className="btn btn-outline btn-sm" onClick={showBrowser}>
+                <ExternalLink size={15} />打开来源页面
+              </button>}
+              {source === 'hongguo' && catalogChannel === 'app' && <p className="browse-filter-note">App 快速线路只显示部分片单，完整目录可切换到“官网”。</p>}
+            </div>
+          </details>
         </div>
       </div>
 
-      <p className="browse-source-note">{refreshNotice || '点分类或题材换一批；热播榜按来源热度排序。'}</p>
+      {refreshNotice && <p className="browse-source-note">{refreshNotice}</p>}
 
       {/* 分类 tab */}
       {source === 'hongguo' && [false, true].map(ranking => {
@@ -587,7 +605,6 @@ function Browse({ onNavigate, active = true }) {
       })}
 
       {sourcesError && <p className="browse-source-note" role="status">来源列表更新失败，暂用上次列表；可在设置重新保存来源。</p>}
-      {source === 'hongguo' && catalogChannel === 'app' && <p className="browse-source-note" role="status">App 快速线路只显示部分片单，完整目录请切到“官网”。</p>}
       {source.startsWith('custom:') && <p className="browse-source-note">来自 {mediaSourceLabel(source, mediaSources)} 的接口目录，不代表热播榜。</p>}
       {source === 'xifan' && <p className="browse-source-note">当前提供题材分类，西饭热播榜暂未接入。</p>}
 
@@ -612,16 +629,6 @@ function Browse({ onNavigate, active = true }) {
         </div>
       )}
 
-      <div className="browse-completion-filter">
-        <label htmlFor="browse-completion">剧集状态</label>
-        <select id="browse-completion" className="input-field" value={completion} onChange={(event) => setCompletion(event.target.value)} aria-describedby="browse-completion-hint">
-          <option value="all">全部</option>
-          <option value="completed">已完结</option>
-          <option value="ongoing">更新中</option>
-        </select>
-        <span id="browse-completion-hint">仅筛选当前页</span>
-        {completion !== 'all' && <span role="status">本页 {visibleResults.length} / {results.length} 部</span>}
-      </div>
       {!loading && !error && results.length > 0 && visibleResults.length === 0 && <div className="browse-filter-empty" role="status"><p>本页没有明确标记为{completion === 'completed' ? '已完结' : '更新中'}的剧集。</p><button className="btn btn-outline" onClick={() => setCompletion('all')}>显示本页全部</button></div>}
 
       {error && results.length > 0 && <div className="alert alert-error browse-update-error" role="alert">

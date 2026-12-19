@@ -158,64 +158,76 @@ if (!process.versions.electron) {
 
   // Page IDs select fixed renderer programs; never interpolate them into JavaScript or selectors.
   const pageActions = new Map([
+    ['home', {
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="home"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="home"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[0]?.click()`,
+      visible: `(() => { const page = document.querySelector('main.main-content[data-page="home"]'); return page && !page.hidden; })()`,
+    }],
     ['browse', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[0]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[0].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[0].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="browse"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="browse"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[1]?.click()`,
+      tab: `document.querySelector('.page-tabs [data-page-tab="browse"]')?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="browse"]'); return page && !page.hidden; })()`,
     }],
     ['feed', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[1]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[1].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[1].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="browse"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="browse"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[2]?.click()`,
+      tab: `document.querySelector('.page-tabs [data-page-tab="feed"]')?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="feed"]'); return page && !page.hidden; })()`,
     }],
     ['download', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[2]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[2].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[2].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="download"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="download"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[3]?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="download"]'); return page && !page.hidden; })()`,
     }],
     ['player', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[3]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[3].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[3].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="player"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="player"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[4]?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="player"]'); return page && !page.hidden; })()`,
     }],
     ['history', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[4]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[4].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[4].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="history"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="history"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[5]?.click()`,
+      tab: `document.querySelector('.page-tabs [data-page-tab="history"]')?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="history"]'); return page && !page.hidden; })()`,
     }],
     ['calendar', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[5]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[5].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[5].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="history"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="history"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[6]?.click()`,
+      tab: `document.querySelector('.page-tabs [data-page-tab="calendar"]')?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="calendar"]'); return page && !page.hidden; })()`,
     }],
     ['manager', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[6]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[6].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[6].click()`,
+      sidebar: `document.querySelector('.sidebar-menu [data-nav-page="manager"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="manager"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[7]?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="manager"]'); return page && !page.hidden; })()`,
     }],
     ['account', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[7]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[7].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[7].click()`,
+      sidebar: `document.querySelector('.sidebar-footer [data-nav-page="account"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="account"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[8]?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="account"]'); return page && !page.hidden; })()`,
     }],
     ['announcements', {
-      sidebar: `document.querySelectorAll('.sidebar-menu .sidebar-item')[8]?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[8].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[8].click()`,
+      sidebar: `document.querySelector('.sidebar-footer [data-nav-page="settings"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="settings"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[9]?.click()`,
+      tab: `document.querySelector('.page-tabs [data-page-tab="announcements"]')?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="announcements"]'); return page && !page.hidden; })()`,
     }],
     ['settings', {
-      sidebar: `document.querySelector('.sidebar-footer .sidebar-item')?.click()`,
-      compact: `document.querySelectorAll('.compact-navigation button')[9].click()`,
-      toolbar: `document.querySelectorAll('#toolbar-page-menu button')[9].click()`,
+      sidebar: `document.querySelector('.sidebar-footer [data-nav-page="settings"]')?.click()`,
+      compact: `document.querySelector('.compact-navigation [data-nav-page="settings"]')?.click()`,
+      toolbar: `document.querySelectorAll('#toolbar-page-menu [role="menuitem"]')[10]?.click()`,
+      tab: `document.querySelector('.page-tabs [data-page-tab="settings"]')?.click()`,
       visible: `(() => { const page = document.querySelector('main.main-content[data-page="settings"]'); return page && !page.hidden; })()`,
     }],
   ]);
@@ -234,6 +246,7 @@ if (!process.versions.electron) {
     } else {
       await execute(win, actions.sidebar);
     }
+    if (actions.tab) await execute(win, actions.tab);
     await until(() => execute(win, actions.visible), `navigation to ${id}`, 8000);
     await sleep(id === 'browse' || id === 'feed' ? 350 : 180);
     await raf(win);
@@ -656,7 +669,7 @@ if (!process.versions.electron) {
       result.screenshot = await capture(win, `${theme}-sidebar-collapsed`);
       evidence.collapsedNavigation.push(result);
       if (MODE === 'after') {
-        assert.equal(result.names.length, 10, `${theme}: all ten collapsed primary navigation entries are present`);
+        assert.equal(result.names.length, 8, `${theme}: all eight collapsed navigation groups are present`);
         assert(result.names.every(item => item.hasAccessibleName), `${theme}: every collapsed navigation entry has an accessible name`);
       }
       await execute(win, `document.querySelector('.sidebar-collapse-btn')?.click()`);
@@ -673,9 +686,18 @@ if (!process.versions.electron) {
         return [...main.querySelectorAll('button,input,select,textarea')].filter(element => {
           const rect = element.getBoundingClientRect();
           const style = getComputedStyle(element);
+          const horizontallyReachable = (() => {
+            for (let parent = element.parentElement; parent && main.contains(parent); parent = parent.parentElement) {
+              const parentStyle = getComputedStyle(parent);
+              if (!['auto', 'scroll'].includes(parentStyle.overflowX) || parent.scrollWidth <= parent.clientWidth + 1) continue;
+              const parentRect = parent.getBoundingClientRect();
+              if (parentRect.left >= -1 && parentRect.right <= innerWidth + 1) return true;
+            }
+            return false;
+          })();
           return !element.closest('[hidden],[aria-hidden="true"],details:not([open])') && rect.width && rect.height
             && style.visibility !== 'hidden' && rect.top < innerHeight && rect.bottom > 90
-            && (rect.left < -1 || rect.right > innerWidth + 1);
+            && (rect.left < -1 || rect.right > innerWidth + 1) && !horizontallyReachable;
         }).map(element => ({ name: element.getAttribute('aria-label') || element.innerText || element.id || element.tagName,
           left: Math.round(element.getBoundingClientRect().left), right: Math.round(element.getBoundingClientRect().right) }));
       })()`);
@@ -913,8 +935,8 @@ if (!process.versions.electron) {
         audioMuted: evidence.isolation.webContentsAudioMuted,
       };
       if (MODE === 'after') {
-        assert.equal(evidence.pages.length, 20, 'Capture all ten real application pages in both explicit themes.');
-        assert.equal(evidence.extendedMatrix.length, 58, 'Exercise all zoom, maximized and portrait cases in both themes.');
+        assert.equal(evidence.pages.length, themes.length * pageIds.length, 'Capture every real application page in both explicit themes.');
+        assert.equal(evidence.extendedMatrix.length, 60, 'Exercise all zoom, maximized and portrait cases in both themes.');
         assert.equal(evidence.summary.extendedLayoutFindings.length, 0, 'No confirmed clipped controls or page overflow in the extended matrix.');
         assert.equal(evidence.errors.length, 0, 'The real renderer must not report console errors.');
         assert.equal(evidence.collapsedNavigation.length, 2, 'Audit collapsed navigation in both themes.');

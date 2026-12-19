@@ -20,10 +20,11 @@ const text = node => typeof node === 'string' || typeof node === 'number' ? Stri
   assert.match(appSource, /label: '登录账号'/);
   assert.match(appSource, /id: 'manager'[^\n]+\n\s*\{ id: 'account', label: '登录账号'/, 'account follows download management');
   const sidebarMenu = appSource.split('<nav className="sidebar-menu">')[1].split('</nav>')[0];
-  assert.match(sidebarMenu, /MENU\.filter\(\(item\) => item\.id !== 'settings'\)\.map/, 'main navigation includes the account entry');
+  assert.match(sidebarMenu, /SIDEBAR_SECTIONS\.map/, 'main navigation uses task sections');
+  assert.match(appSource, /groups: NAV_GROUPS\.filter/, 'main navigation is sourced from grouped primary entries');
   const sidebarFooter = appSource.split('<div className="sidebar-footer">')[1].split('</aside>')[0];
-  assert.doesNotMatch(sidebarFooter, /account|登录账号|红果账号/, 'footer must not duplicate the account entry');
-  assert.match(sidebarFooter, /navigate\('settings'\)/, 'settings stays in the footer');
+  assert.match(sidebarFooter, /FOOTER_NAV_GROUPS\.map/, 'account and settings stay in the footer');
+  assert.match(sidebarFooter, /navigateGroup\(group\)/, 'footer entries use the grouped navigation handler');
   assert.doesNotMatch(appSource, /登录管理/);
   assert.doesNotMatch(accountSource, /登录管理/);
 
@@ -118,5 +119,5 @@ const text = node => typeof node === 'string' || typeof node === 'number' ? Stri
     accountUi.unmount();
   }
 
-  console.log('PASS settings picture-in-picture mode; 登录账号 follows 下载管理, 设置 stays in footer, removed source is absent');
+  console.log('PASS settings picture-in-picture mode; 登录账号 stays in account navigation, 设置 stays in footer, removed source is absent');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -751,6 +751,7 @@ function DownloadManager({ onNavigate, active = true }) {
   const hiddenSelectedCount = selectedTaskCount - matchingSelectedTasks.length;
   const retryableSelectedCount = matchingSelectedTasks.filter(canRetryTask).length;
   const stoppableSelectedCount = matchingSelectedTasks.filter(canStopTask).length;
+  const inspectorTask = selectedTaskCount === 1 && matchingSelectedTasks.length === 1 ? matchingSelectedTasks[0] : null;
 
   useDialogKeyboard(active && !!(confirmAsk || mergeAsk), () => { setConfirmAsk(null); closeMergeDialog(); }, '.dm-container .player-confirm', undefined, () => {
     if (!confirmReturnToPage.current) return null;
@@ -870,6 +871,8 @@ function DownloadManager({ onNavigate, active = true }) {
         )}
       </div>
 
+      <div className={`dm-workspace ${inspectorTask ? 'has-inspector' : ''}`}>
+      <div className="dm-workspace-main">
       {selectedTaskCount > 0 && (
         <div className="dm-selection-bar" role="region" aria-label="已选下载任务操作">
           <div className="dm-selection-info">
@@ -1103,6 +1106,67 @@ function DownloadManager({ onNavigate, active = true }) {
           {visibleTasks.map(task => renderTaskRow(task))}
         </div>
       )}
+      </div>
+
+      {inspectorTask && (() => {
+        const waitingRetry = isWaitingRetry(inspectorTask);
+        const pct = Math.min(100, Math.max(0, Number(inspectorTask.progress) || 0));
+        const heading = taskHeading(inspectorTask);
+        const info = inspectorTask.hongguoInfo || {};
+        return <aside className="dm-inspector" aria-label="选中任务详情">
+          <div className="dm-inspector-head">
+            <div><h3>任务详情</h3><p>{taskFullTitle(inspectorTask)}</p></div>
+            <button type="button" className="icon-btn" title="关闭详情" aria-label="关闭任务详情" onClick={clearSelection}><X size={16} /></button>
+          </div>
+          <div className="dm-inspector-summary">
+            <div className="dm-inspector-cover">
+              {inspectorTask.videoInfo?.cover
+                ? <img src={inspectorTask.videoInfo.cover} alt="" loading="lazy" onError={event => { event.currentTarget.style.visibility = 'hidden'; }} />
+                : <Film size={24} />}
+            </div>
+            <div className="dm-inspector-copy">
+              <strong>{heading.episode || '下载任务'}</strong>
+              <span>{heading.series || inspectorTask.title || inspectorTask.filename}</span>
+              <span className={`status-tag status-${waitingRetry ? 'pending' : inspectorTask.status}`}>{waitingRetry ? '等待重试' : STATUS_TEXT[inspectorTask.status] || inspectorTask.status}</span>
+            </div>
+          </div>
+          {['downloading', 'pending'].includes(inspectorTask.status) && <div className="dm-inspector-progress">
+            <div className="dm-progress-bar" role="progressbar" aria-label="选中任务下载进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <div className="dm-progress-fill" style={{ width: `${pct}%` }} />
+            </div>
+            <span>{pct}%</span>
+          </div>}
+          <dl className="dm-inspector-facts">
+            {info.series_title && <><dt>剧名</dt><dd>{info.series_title}</dd></>}
+            {info.vid_index && <><dt>集数</dt><dd>第 {info.vid_index} 集</dd></>}
+            {inspectorTask.filename && <><dt>文件</dt><dd title={inspectorTask.filename}>{inspectorTask.filename}</dd></>}
+            {inspectorTask.savePath && <><dt>位置</dt><dd title={inspectorTask.savePath}>{inspectorTask.savePath}</dd></>}
+            {inspectorTask.totalBytes > 0 && <><dt>大小</dt><dd>{fmtBytes(inspectorTask.receivedBytes)} / {fmtBytes(inspectorTask.totalBytes)}</dd></>}
+            {inspectorTask.qualityNotice && <><dt>画质</dt><dd>{inspectorTask.qualityNotice}</dd></>}
+            {inspectorTask.error && <><dt>问题</dt><dd className="dm-inspector-error">{inspectorTask.error}</dd></>}
+            {inspectorTask.nasWarning && <><dt>NAS</dt><dd className="dm-inspector-error">{inspectorTask.nasWarning}</dd></>}
+          </dl>
+          <div className="dm-inspector-actions">
+            {canStopTask(inspectorTask) && <button type="button" className="btn btn-outline btn-sm" onClick={async () => {
+              try {
+                const result = await window.electronAPI.stopDownload(inspectorTask.id);
+                if (!result?.success) throw new Error(result?.error || '停止失败');
+                await refresh();
+              } catch (error) { showToast(error.message || '停止失败', 'error'); }
+            }}><Square size={14} />{waitingRetry ? '停止重试' : '停止'}</button>}
+            {canRetryTask(inspectorTask) && <button type="button" className="btn btn-outline btn-sm" onClick={async () => {
+              try {
+                const result = await window.electronAPI.retryTask(inspectorTask.id);
+                if (!result?.success) throw new Error(result?.error || '重试失败');
+                await refresh();
+              } catch (error) { showToast(error.message || '重试失败', 'error'); }
+            }}><RefreshCw size={14} />重试</button>}
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => openTaskFolder(inspectorTask.id)}><Folder size={14} />打开目录</button>
+            <button type="button" className="btn btn-danger-solid btn-sm" onClick={() => askDelete([inspectorTask], `删除 ${taskFullTitle(inspectorTask)}`)}><Trash2 size={14} />删除</button>
+          </div>
+        </aside>;
+      })()}
+      </div>
 
       {toast && (
         <div className={`dm-toast dm-toast-${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'} onClick={() => setToast(null)}>

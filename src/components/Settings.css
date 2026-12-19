@@ -659,3 +659,118 @@
   .builtin-source-row input,
   .builtin-source-row input::before { transition: none; }
 }
+
+/* UI V7：设置分类固定左侧，正文保持可读行宽。 */
+.settings-container {
+  max-width: 1080px;
+}
+.settings-header {
+  margin-bottom: 16px;
+}
+.settings-header h2 {
+  font-size: var(--fs-title);
+}
+.settings-search {
+  margin-bottom: 4px;
+}
+.settings-search-meta {
+  margin-bottom: 12px;
+}
+.settings-workspace {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.settings-workspace.no-nav {
+  grid-template-columns: minmax(0, 800px);
+  justify-content: center;
+}
+.settings-quicknav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  max-height: calc(100vh - 160px);
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+.settings-quicknav-item {
+  width: 100%;
+  min-height: 36px;
+  justify-content: flex-start;
+  padding-inline: 10px;
+  border: 0;
+  text-align: left;
+}
+.settings-quicknav-item.active {
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.settings-content {
+  display: flex;
+  min-width: 0;
+  max-width: 800px;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings-content > .settings-card,
+.settings-content > div > .settings-card {
+  margin: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.settings-content > .settings-card {
+  padding-inline: 22px;
+}
+.settings-content .settings-card > .settings-group {
+  padding-block: 18px;
+}
+.settings-content .settings-hint {
+  max-width: 68ch;
+  line-height: 1.65;
+}
+.settings-search-empty {
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .settings-workspace,
+  .settings-workspace.no-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-quicknav {
+    position: static;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px;
+  }
+  .settings-quicknav-item {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .settings-content {
+    max-width: none;
+  }
+}
+@media (max-width: 680px) {
+  .settings-content > .settings-card {
+    padding-inline: 16px;
+  }
+  .select-field {
+    max-width: 100%;
+  }
+}

@@ -57,11 +57,23 @@ function fixture({ exists = true, dismissed = false, saveError = '', resolveErro
     return visit(tree);
   };
   const flush = async () => { for (let i = 0; i < 8; i++) { await Promise.resolve(); render(); } };
+  const navigatePage = id => {
+    let button = find(node => node.type === 'button' && (node.props['data-nav-page'] === id || node.props['data-page-tab'] === id));
+    if (!button) {
+      const group = { calendar: 'activity' }[id];
+      assert(group, `navigation group for ${id}`);
+      button = find(node => node.type === 'button' && node.props['data-nav-group'] === group);
+      assert(button, `navigation entry for ${id}`);
+      button.props.onClick(); render();
+      button = find(node => node.type === 'button' && node.props['data-page-tab'] === id);
+    }
+    assert(button, `page entry for ${id}`);
+    button.props.onClick(); render();
+  };
   render();
-  find(node => node.type === 'button' && node.children.some(child => child?.children?.includes('收藏与上新'))).props.onClick();
-  render();
+  navigatePage('calendar');
   return { registry, requests, resolutions, find, flush,
-    go: label => find(node => node.type === 'button' && node.children.some(child => child?.children?.includes(label))).props.onClick(),
+    go: label => navigatePage({ '发现短剧': 'browse', '收藏与上新': 'calendar' }[label]),
     play: async () => { await find(node => node.type === './components/ReleaseCalendar').props.onPlay({ seriesId: 'A' }); await flush(); },
     directPlay: payload => handler({}, payload),
     target: () => find(node => node.type === './components/Player')?.props.target,

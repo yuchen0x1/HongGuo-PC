@@ -21,7 +21,9 @@ const checks = [
 ];
 const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-const target = fs.mkdtempSync(path.join(ROOT, '.local', 'analysis', 'installer-payload-'));
+const analysisRoot = path.join(ROOT, '.local', 'analysis');
+fs.mkdirSync(analysisRoot, { recursive: true });
+const target = fs.mkdtempSync(path.join(analysisRoot, 'installer-payload-'));
 const failure = message => Object.assign(new Error(message), { payload: true });
 
 // CI and source-only checkouts never build the installer; the gate still runs on

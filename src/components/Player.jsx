@@ -2107,6 +2107,9 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
 
       <div className="player-header" hidden={actionsHidden}>
         <div className="player-header-right">
+          <details className="player-more-settings">
+            <summary className="btn btn-outline">播放设置<ChevronDown size={15} /></summary>
+            <div className="player-more-settings-menu">
           <button className="btn btn-outline" disabled={current?.status !== 'completed'}
             title="用系统为 MP4 设置的默认播放器打开已下载本集；可在系统中设为 VLC、IINA 等播放器"
             onClick={async () => {
@@ -2149,6 +2152,8 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
             })}>
             <Trash2 size={15} />看完自动删 {autoDelete ? '开' : '关'}
           </button>
+            </div>
+          </details>
         <div className="player-series-actions">
         <button
           aria-expanded={pickerOpen}

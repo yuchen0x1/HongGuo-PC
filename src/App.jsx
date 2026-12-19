@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { Film, Download, Settings, Play, Home, Search, Clock, User, Megaphone } from './components/icons';
+import { Film, Download, Settings, Play, Home as HomeIcon, Search, Clock, User, Megaphone, Bookmark, Flame } from './components/icons';
 import HongguoDownload from './components/HongguoDownload';
 import DownloadManager from './components/DownloadManager';
+import HomePage from './components/Home';
 import SettingsPage from './components/Settings';
 import Player from './components/Player';
 import Browse from './components/Browse';
@@ -81,17 +82,42 @@ function ToolbarMore({ children }) {
 }
 
 const MENU = [
-  { id: 'browse', label: '发现短剧', labelKey: 'nav.browse', icon: Home },
-  { id: 'feed', label: '热播推荐', labelKey: 'nav.feed', icon: Film },
+  { id: 'home', label: '首页', labelKey: 'nav.home', icon: HomeIcon },
+  { id: 'browse', label: '发现短剧', labelKey: 'nav.browse', icon: Film },
+  { id: 'feed', label: '热播推荐', labelKey: 'nav.feed', icon: Flame },
   { id: 'download', label: '搜索与下载', labelKey: 'nav.download', icon: Search },
   { id: 'player', label: '我的剧库', labelKey: 'nav.player', icon: Play },
   { id: 'history', label: '观看记录', labelKey: 'nav.history', icon: Clock },
-  { id: 'calendar', label: '收藏与上新', labelKey: 'nav.calendar', icon: Clock },
+  { id: 'calendar', label: '收藏与上新', labelKey: 'nav.calendar', icon: Bookmark },
   { id: 'manager', label: '下载管理', labelKey: 'nav.manager', icon: Download },
   { id: 'account', label: '登录账号', labelKey: 'nav.account', icon: User },
   { id: 'announcements', label: '更新日志', labelKey: 'nav.announcements', icon: Megaphone },
   { id: 'settings', label: '设置', labelKey: 'nav.settings', icon: Settings },
 ];
+
+const NAV_GROUPS = [
+  { id: 'home', label: '首页', labelKey: 'nav.home', icon: HomeIcon, pages: ['home'], section: '浏览' },
+  { id: 'discover', label: '发现', labelKey: 'nav.discover', icon: Film, pages: ['browse', 'feed'], section: '浏览' },
+  { id: 'download', label: '搜索与下载', labelKey: 'nav.download', icon: Search, pages: ['download'], section: '浏览' },
+  { id: 'player', label: '我的剧库', labelKey: 'nav.player', icon: Play, pages: ['player'], section: '内容' },
+  { id: 'activity', label: '观看动态', labelKey: 'nav.activity', icon: Clock, pages: ['history', 'calendar'], section: '内容' },
+  { id: 'manager', label: '下载管理', labelKey: 'nav.manager', icon: Download, pages: ['manager'], section: '任务' },
+];
+
+const FOOTER_NAV_GROUPS = [
+  { id: 'account', label: '账号', labelKey: 'nav.account', icon: User, pages: ['account'], section: '工具' },
+  { id: 'settings', label: '设置', labelKey: 'nav.settings', icon: Settings, pages: ['settings', 'announcements'], section: '工具' },
+];
+
+const ALL_NAV_GROUPS = [...NAV_GROUPS, ...FOOTER_NAV_GROUPS];
+const SIDEBAR_SECTIONS = ['浏览', '内容', '任务'].map(section => ({
+  section,
+  groups: NAV_GROUPS.filter(group => group.section === section),
+}));
+
+function findNavGroup(pageId) {
+  return ALL_NAV_GROUPS.find(group => group.pages.includes(pageId));
+}
 
 export default function App() {
   const localeApi = typeof useI18n === 'function' ? useI18n() : { locale: 'zh-CN', t: (_key, fallback) => fallback };
@@ -106,12 +132,12 @@ export default function App() {
   const [alwaysOnTop, setAlwaysOnTop] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
   const layoutLock = useRef(false);
-  const [page, setPage] = useState('browse');
-  const pageRef = useRef('browse');
+  const [page, setPage] = useState('home');
+  const pageRef = useRef('home');
   const calendarRequest = useRef(0);
   const calendarOpeningRef = useRef(false);
   const [calendarOpening, setCalendarOpening] = useState('');
-  const [visited, setVisited] = useState(['browse']);
+  const [visited, setVisited] = useState(['home']);
   const [storageError, setStorageError] = useState('');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -190,6 +216,8 @@ export default function App() {
 
   const renderPage = (id) => {
     switch (id) {
+      case 'home':
+        return <HomePage active={page === id} onNavigate={navigate} />;
       case 'browse':
         return <Browse active={page === id} onNavigate={navigate} />;
       case 'player':
@@ -263,6 +291,12 @@ export default function App() {
 
   const isMac = appInfo?.platform === 'darwin' || (!appInfo?.platform && /Mac/.test(navigator.platform));
   const currentPage = MENU.find((item) => item.id === page);
+  const currentGroup = findNavGroup(page);
+  const currentTabs = currentGroup?.pages.map(id => MENU.find(item => item.id === id)).filter(Boolean) || [];
+  const navigateGroup = (group) => {
+    const next = group.pages.includes(page) ? page : group.pages[0];
+    navigate(next);
+  };
 
   return (
     <>
@@ -273,29 +307,42 @@ export default function App() {
       <div className={`app-layout ${stealthMode ? 'stealth-mode' : ''} ${isMac ? 'platform-mac' : ''} layout-${layout} ${page === 'player' ? 'player-focused' : ''} ${borderless && page === 'player' && layout === 'portrait' ? 'player-borderless' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside className={`sidebar ${sidebarCollapsed ? 'collapsed' : ''}`} aria-label={t('nav.main', '主导航')}>
         <div className="sidebar-window-drag" aria-hidden="true" />
-        <div className="sidebar-brand">
+        {isMac && <div className="sidebar-brand">
           <div className="logo"><img src={brandIcon} alt="" /></div>
           <div><div className="brand-text">{appInfo?.appName || '红果短剧'}</div><div className="brand-sub">{appInfo?.preview ? '独立体验 · 本机保存' : t('nav.brandSub', '每一集，都值得期待')}</div></div>
-        </div>
+        </div>}
         <nav className="sidebar-menu">
-          <div className="sidebar-group-label">{t('nav.content', '内容')}</div>
-          {MENU.filter((item) => item.id !== 'settings').map((item) => {
-            const Icon = item.icon;
-            return (
-              <button lang={locale} key={item.id} className={`sidebar-item ${page === item.id ? 'active' : ''}`}
-                aria-label={t(item.labelKey, item.label)} title={sidebarCollapsed ? t(item.labelKey, item.label) : undefined}
-                aria-current={page === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}>
-                <Icon size={19} /><span>{t(item.labelKey, item.label)}</span>
-              </button>
-            );
-          })}
+          {SIDEBAR_SECTIONS.map(section => <div className="sidebar-section" key={section.section}>
+            <div className="sidebar-group-label">{section.section}</div>
+            <div className="sidebar-section-items">
+              {section.groups.map(item => {
+                const group = item;
+                const Icon = group.icon;
+                const active = group.pages.includes(page);
+                const label = t(group.labelKey, group.label);
+                return <button lang={locale} key={item.id} className={`sidebar-item ${active ? 'active' : ''}`}
+                  data-nav-group={group.id} data-nav-page={group.pages[0]} aria-label={label}
+                  title={sidebarCollapsed ? label : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => navigateGroup(group)}>
+                  <Icon size={18} /><span>{label}</span>
+                </button>;
+              })}
+            </div>
+          </div>)}
         </nav>
         <div className="sidebar-footer">
-          <button lang={locale} className={`sidebar-item ${page === 'settings' ? 'active' : ''}`}
-            aria-label={t('nav.settings', '设置')} title={sidebarCollapsed ? t('nav.settings', '设置') : undefined}
-            aria-current={page === 'settings' ? 'page' : undefined} onClick={() => navigate('settings')}>
-            <Settings size={19} /><span>{t('nav.settings', '设置')}</span>
-          </button>
+          {FOOTER_NAV_GROUPS.map(group => {
+            const Icon = group.icon;
+            const active = group.pages.includes(page);
+            const label = t(group.labelKey, group.label);
+            return <button lang={locale} key={group.id} data-nav-group={group.id} data-nav-page={group.pages[0]}
+              className={`sidebar-item ${active ? 'active' : ''}`} aria-label={label}
+              title={sidebarCollapsed ? label : undefined}
+              aria-current={active ? 'page' : undefined} onClick={() => navigateGroup(group)}>
+              <Icon size={18} /><span>{label}</span>
+            </button>;
+          })}
           <button lang={locale} className="sidebar-collapse-btn" onClick={toggleSidebarCollapsed}
             aria-label={sidebarCollapsed ? t('nav.expand', '展开侧栏') : t('nav.collapse', '收起侧栏')} aria-expanded={!sidebarCollapsed}
             title={sidebarCollapsed ? t('nav.expand', '展开侧栏') : t('nav.collapse', '收起侧栏')}>
@@ -306,13 +353,21 @@ export default function App() {
       </aside>
       <div className="main-wrapper">
         <header className="window-toolbar">
-          <span lang={locale} className="toolbar-location" aria-live="polite" aria-atomic="true">{currentPage ? t(currentPage.labelKey, currentPage.label) : ''}</span>
+          <div className="toolbar-leading">
+            <span lang={locale} className="toolbar-location" aria-live="polite" aria-atomic="true">
+              {currentGroup ? t(currentGroup.labelKey, currentGroup.label) : currentPage ? t(currentPage.labelKey, currentPage.label) : ''}
+            </span>
+            {currentTabs.length > 1 && <nav className="page-tabs" aria-label={`${currentGroup?.label || ''}页面`}>
+              {currentTabs.map(item => <button type="button" lang={locale} key={item.id} data-page-tab={item.id}
+                className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined}
+                onClick={() => navigate(item.id)}>{t(item.labelKey, item.label)}</button>)}
+            </nav>}
+          </div>
           {page === 'player' && layout === 'portrait' && <PageMenu items={MENU} page={page} onNavigate={navigate} />}
           <button className="toolbar-search" onClick={() => setPaletteOpen(true)} title="全局搜索（Ctrl+K）" aria-label="全局搜索" aria-keyshortcuts="Control+K">
             <Search size={14} /><span lang={locale}>{t('nav.search', '搜索页面、剧集…')}</span><kbd>Ctrl K</kbd>
           </button>
           <div className="toolbar-actions">
-            <span className="toolbar-caption">{appInfo?.preview ? t('nav.preview', '功能预览') : '红果短剧'}</span>
             {page === 'player' && <ToolbarMore>
               <button className="btn btn-outline btn-sm" onClick={() => { setEpisodesOpen(false); toggleStealth(true); }} title="小窗置顶播放并在支持的系统上跨虚拟桌面可见；鼠标移开时暂停隐藏，移回继续；Esc 退出">小窗模式</button>
               {layout === 'portrait' && <button className="btn btn-outline btn-sm portrait-episodes-toggle" aria-expanded={episodesOpen}
@@ -345,10 +400,13 @@ export default function App() {
           </div>
         </header>
         <nav className="compact-navigation" aria-label="竖屏导航">
-          {MENU.map((item) => {
-            const Icon = item.icon;
-            return <button lang={locale} key={item.id} aria-current={page === item.id ? 'page' : undefined}
-              onClick={() => navigate(item.id)} title={t(item.labelKey, item.label)}><Icon size={18} /><span>{t(item.labelKey, item.label)}</span></button>;
+          {ALL_NAV_GROUPS.map((group) => {
+            const Icon = group.icon;
+            const active = group.pages.includes(page);
+            const label = t(group.labelKey, group.label);
+            return <button lang={locale} key={group.id} data-nav-group={group.id} data-nav-page={group.pages[0]}
+              aria-current={active ? 'page' : undefined} onClick={() => navigateGroup(group)} title={label}>
+              <Icon size={18} /><span>{label}</span></button>;
           })}
         </nav>
         {!appInfo?.preview && <AppUpdateNotice />}

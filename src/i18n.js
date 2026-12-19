@@ -15,6 +15,9 @@ const MESSAGES = {
   'zh-CN': {
     'nav.main': '主导航',
     'nav.content': '内容',
+    'nav.home': '首页',
+    'nav.discover': '发现',
+    'nav.activity': '观看动态',
     'nav.browse': '发现短剧',
     'nav.feed': '热播推荐',
     'nav.download': '搜索与下载',
@@ -50,6 +53,9 @@ const MESSAGES = {
   'en-US': {
     'nav.main': 'Main navigation',
     'nav.content': 'Content',
+    'nav.home': 'Home',
+    'nav.discover': 'Discover',
+    'nav.activity': 'Watch activity',
     'nav.browse': 'Discover dramas',
     'nav.feed': 'Trending',
     'nav.download': 'Search & download',

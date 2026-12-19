@@ -346,6 +346,8 @@ const handleSeasonPick = async (season) => {
         </div>
       </div>
 
+      <div className="download-workspace">
+      <div className="download-source-pane">
       {/* 方式切换 */}
       <div className="mode-tabs" role="tablist" aria-label="搜索与下载方式" onKeyDown={handleModeKeyDown}>
         <button
@@ -427,9 +429,11 @@ const handleSeasonPick = async (season) => {
           {successMsg && <div className="alert alert-success" role="status">{successMsg}</div>}
         </div>
       )}
+      </div>
 
       {/* 剧集列表与选择控制 */}
-      {seriesData && (
+      <aside className="download-detail-pane" aria-label="当前剧集">
+      {seriesData ? (
         <div className="hongguo-card episode-section">
           {/* 短剧元信息 */}
           <div className="series-header">
@@ -567,7 +571,15 @@ const handleSeasonPick = async (season) => {
             })}
           </div>
         </div>
+      ) : (
+        <div className="download-detail-empty">
+          <Film size={30} />
+          <h3>选择一部短剧</h3>
+          <p>从左侧搜索，或粘贴分享链接。选中剧集后，可在这里查看简介、选择分集、播放或加入下载队列。</p>
+        </div>
       )}
+      </aside>
+      </div>
     </div>
   );
 }

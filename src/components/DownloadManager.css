@@ -682,3 +682,209 @@
   .dm-chunk-head { padding-left: 22px; }
   .dm-group-cover { width: 26px; height: 34px; }
 }
+
+/* UI V7：吸附操作条与单选任务详情检查器。 */
+.dm-container {
+  max-width: var(--content-standard);
+}
+.dm-header {
+  margin-bottom: 14px;
+}
+.dm-title h2 {
+  font-size: var(--fs-title);
+}
+.dm-stats {
+  gap: 6px 16px;
+}
+.dm-usage-notice {
+  margin: 0 0 16px;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+.dm-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  padding: 10px 0;
+  margin: 0 0 4px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border);
+}
+.dm-toolbar .btn,
+.dm-toolbar .merge-select {
+  min-height: 36px;
+}
+.dm-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.dm-workspace.has-inspector {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.dm-workspace-main {
+  min-width: 0;
+}
+.dm-selection-bar {
+  margin-top: 10px;
+}
+.dm-merge-hint {
+  margin-top: 8px;
+}
+.dm-queue-bar {
+  margin-top: 10px;
+}
+.dm-filters {
+  margin-top: 12px;
+}
+.dm-pagination {
+  margin-top: 4px;
+}
+.dm-group,
+.dm-task {
+  border-radius: var(--radius);
+}
+.dm-task-actions .icon-btn {
+  width: 34px;
+  height: 34px;
+}
+
+.dm-inspector {
+  position: sticky;
+  top: 64px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+.dm-inspector-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-muted);
+}
+.dm-inspector-head h3 {
+  margin: 0;
+  font-size: var(--fs-section);
+  line-height: 1.4;
+  font-weight: 650;
+}
+.dm-inspector-head p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dm-inspector-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+}
+.dm-inspector-cover {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 78px;
+  flex: 0 0 58px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-tertiary);
+}
+.dm-inspector-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dm-inspector-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.dm-inspector-copy strong {
+  font-size: var(--fs-card);
+  line-height: 1.45;
+}
+.dm-inspector-copy > span:not(.status-tag) {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-inspector-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 12px;
+}
+.dm-inspector-progress .dm-progress-bar {
+  flex: 1;
+}
+.dm-inspector-progress > span {
+  min-width: 38px;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.dm-inspector-facts {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 8px 10px;
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-muted);
+  border-bottom: 1px solid var(--border-muted);
+  font-size: var(--fs-xs);
+}
+.dm-inspector-facts dt {
+  color: var(--text-tertiary);
+}
+.dm-inspector-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.dm-inspector-error {
+  color: var(--danger) !important;
+}
+.dm-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 14px;
+}
+.dm-inspector-actions .btn {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 960px) {
+  .dm-workspace.has-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dm-inspector {
+    position: static;
+    order: -1;
+  }
+}
+@media (max-width: 680px) {
+  .dm-toolbar {
+    position: relative;
+  }
+  .dm-usage-notice {
+    display: none;
+  }
+}

@@ -103,7 +103,7 @@ test('palette uses a single combobox tab stop with a live active descendant and 
   assert.equal(role(ui, 'combobox').props['aria-activedescendant'], options[1].props.id);
   assert.equal(ui.all(node => node.props['aria-selected'] === true).length, 1);
   const enter = key('Enter'); role(ui, 'combobox').props.onKeyDown(enter);
-  assert.deepEqual(calls, ['feed', 'close']); assert.equal(enter.defaultPrevented, true);
+  assert.deepEqual(calls, ['browse', 'close']); assert.equal(enter.defaultPrevented, true);
 });
 
 test('palette ignores composing Enter/arrows and legacy IME keyCode 229', () => {
@@ -123,7 +123,7 @@ test('palette ignores composing Enter/arrows and legacy IME keyCode 229', () => 
 test('palette searches arbitrary terms and result clicks run only their own item without taking input focus', () => {
   const calls = [];
   const ui = mount('CommandPalette', { open: true, onClose: () => calls.push('close'), onNavigate: id => calls.push(id), onSearch: term => calls.push(term) });
-  const option = ui.all(node => node.props.role === 'option')[3];
+  const option = ui.all(node => node.props.role === 'option')[4];
   const mousedown = key(''); option.props.onMouseDown(mousedown); assert.equal(mousedown.defaultPrevented, true);
   option.props.onClick(); assert.deepEqual(calls, ['player', 'close']); calls.length = 0;
   role(ui, 'combobox').props.onChange({ target: { value: '输入法完成的词条' } }); ui.render();

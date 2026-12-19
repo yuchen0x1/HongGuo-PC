@@ -317,3 +317,191 @@
   .search-card { transition: none; }
 }
 
+/* UI V7：宽屏搜索、解析与分集详情双栏并排。 */
+.hongguo-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+.hero-text {
+  min-width: 0;
+}
+.hero-text h2 {
+  margin: 0;
+}
+.hero-text p {
+  margin-top: 4px;
+  line-height: 1.6;
+}
+.download-workspace {
+  display: grid;
+  grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.download-source-pane,
+.download-detail-pane {
+  min-width: 0;
+}
+.download-source-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.download-source-pane .mode-tabs {
+  align-self: flex-start;
+  margin: 0;
+}
+.download-source-pane > [role="tabpanel"] {
+  min-width: 0;
+}
+.download-source-pane .hongguo-card,
+.download-detail-pane .hongguo-card {
+  margin-bottom: 0;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.download-source-pane .card-header-title {
+  margin-bottom: 12px;
+}
+.download-source-pane .input-group {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.download-source-pane .input-group .input-field {
+  flex-basis: 100%;
+}
+.download-source-pane .input-group .btn {
+  flex: 1;
+  min-height: 36px;
+  padding-inline: 12px;
+}
+.download-source-pane .search-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.download-source-pane .search-card {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.download-source-pane .search-card:hover:not(:disabled) {
+  box-shadow: none;
+}
+.download-source-pane .search-card-title {
+  font-size: var(--fs-card);
+}
+.download-source-pane .search-welcome,
+.download-source-pane .search-empty {
+  min-height: 230px;
+  padding: 36px 16px;
+}
+
+.download-detail-empty {
+  display: flex;
+  min-height: 360px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+.download-detail-empty h3 {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-size: var(--fs-section);
+  font-weight: 650;
+}
+.download-detail-empty p {
+  max-width: 43ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-base);
+  line-height: 1.7;
+}
+.download-detail-pane .series-header {
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+}
+.download-detail-pane .series-title {
+  font-size: var(--fs-section);
+  line-height: 1.4;
+}
+.download-detail-pane .series-description {
+  margin-top: 6px;
+  line-height: 1.65;
+}
+.download-detail-pane .batch-action-bar {
+  width: 100%;
+  align-items: flex-start;
+}
+.download-detail-pane .batch-action-row {
+  justify-content: flex-start;
+}
+.download-detail-pane .controls-row {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.download-detail-pane .episode-grid {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+  max-height: 420px;
+}
+.download-detail-pane .episode-card {
+  min-height: 52px;
+  padding: 9px 10px;
+  background: var(--bg-subtle);
+  border-color: var(--border-muted);
+}
+.download-detail-pane .episode-card:hover:not(:disabled) {
+  background: var(--bg-hover);
+  box-shadow: none;
+  transform: none;
+}
+.download-detail-pane .episode-card.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  box-shadow: none;
+}
+.download-detail-pane .range-input {
+  height: 34px;
+}
+
+@media (max-width: 960px) {
+  .download-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .download-detail-empty {
+    min-height: 220px;
+  }
+}
+@media (max-width: 680px) {
+  .hongguo-hero {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+  }
+  .download-source-pane .search-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .download-detail-pane .series-header {
+    flex-direction: column;
+  }
+  .download-detail-pane .episode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
