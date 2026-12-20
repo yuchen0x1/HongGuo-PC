@@ -13,7 +13,7 @@ const req = createRequire(source);
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hongguo-gpu-safety-'));
 let failures = 0, serial = 0;
 
-function load({ data = null, packaged = false, scanEvents = [], probeSuccess = 'libx264' } = {}) {
+function load({ data = null, packaged = false, platform = process.platform, scanEvents = [], probeSuccess = 'libx264' } = {}) {
   const dir = path.join(root, String(++serial));
   fs.mkdirSync(dir);
   if (data) fs.writeFileSync(path.join(dir, 'data.json'), JSON.stringify(data));
@@ -24,6 +24,14 @@ function load({ data = null, packaged = false, scanEvents = [], probeSuccess = '
     disableHardwareAcceleration: () => { calls.disableHardwareAcceleration++; },
     commandLine: { appendSwitch: (name, value) => calls.switches.push([name, value]) },
     requestSingleInstanceLock: () => true, whenReady: () => ({ then() {} }),
+  });
+  // Simulate the target platform independently of the CI host (Linux runs the same checks).
+  const simulatedProcess = new Proxy(process, {
+    get(target, property) {
+      if (property === 'platform') return platform;
+      const value = Reflect.get(target, property);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
   });
   const electron = { app, ipcMain: { handle: (name, fn) => handlers[name] = fn }, protocol: { registerSchemesAsPrivileged() {}, handle() {} } };
   const probes = [];
@@ -49,7 +57,7 @@ function load({ data = null, packaged = false, scanEvents = [], probeSuccess = '
         : name === 'child_process' ? childProcess
         : name === './src/store' ? { getSettings: () => data?.settings || {} }
         : req(name),
-      __dirname: path.dirname(source), process, Buffer, URL, Response, Request, Headers,
+      __dirname: path.dirname(source), process: simulatedProcess, Buffer, URL, Response, Request, Headers,
       AbortController, setTimeout, clearTimeout,
       console: { log() {}, warn() {}, error() {} },
     });
@@ -87,6 +95,7 @@ async function check(name, fn) {
     const now = Date.now();
     const h = load({
       packaged: true,
+      platform: 'win32',
       data: { settings: { root: root } },
       scanEvents: [{ provider: 'nvlddmkm', id: 14, time: now - 60 * 1000 }],
     });
