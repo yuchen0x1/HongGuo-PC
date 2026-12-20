@@ -1,5 +1,5 @@
 # 更新记录
-## 6.50 · 2026-12-20
+## 6.51 · 2026-12-20
 
 ## 📢 版本概述
 
@@ -25,7 +25,7 @@
 
 | 文件名 | 平台 / 架构 | 说明 |
 |---|---|---|
-| `hongguo-downloader-6.50-win-x64-setup.exe` | Windows x64 | 安装版 |
+| `hongguo-downloader-6.51-win-x64-setup.exe` | Windows x64 | 安装版 |
 | `latest.yml` | Windows x64 | 应用内更新清单 |
 
 ## 🧪 验证结果
@@ -45,7 +45,7 @@
 
 **项目地址：** https://github.com/yuchen0x1/HongGuo-PC
 **问题反馈：** https://github.com/yuchen0x1/HongGuo-PC/issues
-**版本下载：** https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.50
+**版本下载：** https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.51
 
 ## 6.49 · 2026-12-19
 
