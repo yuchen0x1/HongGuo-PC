@@ -63,7 +63,7 @@ const SETTING_ANCHORS = [
   { id: 'pip', label: '画中画', keywords: '小窗 原生 置顶' },
   { id: 'builtin', label: '内置来源', keywords: '来源 采集 搜索' },
   { id: 'custom', label: '自定义源', keywords: '播放源 苹果cms api 接口' },
-  { id: 'playback', label: '播放缓存', keywords: '播放与缓存 缓存后续 2 集 自动兼容模式 看完自动删除 连播 优先使用红果 App 搜索 官网' },
+  { id: 'playback', label: '播放缓存', keywords: '播放与缓存 缓存后续 2 集 自动兼容模式 看完自动删除 连播 优先使用红果 App 搜索 官网 GPU 安全模式 硬件加速 显卡 驱动 卡死 花屏' },
   { id: 'playback-diagnostics', label: '播放诊断', keywords: '账号 会话 身份 接口 取源 线路 故障 解码 媒体 连接测试 诊断报告 playback diagnostics' },
   { id: 'danmaku', label: '弹幕', keywords: '本集评论 时间轴弹幕 显示弹幕按钮 弹幕来源' },
   { id: 'download', label: '下载', keywords: '下载目录 文件命名规则 默认下载清晰度 最大并发下载数 选择文件夹 普通下载保存整剧资料 封面 简介 NFO NAS' },
@@ -198,7 +198,7 @@ function SettingsPage({ active = true, preview = false, appInfo = null }) {
     setReadbackNotice('');
     try {
       // Proxy confirmation commits only its dialog; other settings remain drafts.
-      const editable = ['locale', 'root', 'name_format', 'download_quality', 'download_metadata', 'cache_next_episode', 'compat_mode', 'auto_delete_watched', 'show_danmaku_controls', 'max_concurrent', 'proxy_enabled', 'proxy_mode', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password', 'watch_updates_enabled', 'watch_sequels_enabled', 'watch_notifications_enabled', 'search_app_enabled', 'app_updates_enabled'];
+      const editable = ['locale', 'root', 'name_format', 'download_quality', 'download_metadata', 'cache_next_episode', 'compat_mode', 'gpu_safe_mode', 'auto_delete_watched', 'show_danmaku_controls', 'max_concurrent', 'proxy_enabled', 'proxy_mode', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password', 'watch_updates_enabled', 'watch_sequels_enabled', 'watch_notifications_enabled', 'search_app_enabled', 'app_updates_enabled'];
       const revisions = new Map(editedKeys.current);
       const submitted = {};
       for (const key of editable) {
@@ -489,6 +489,7 @@ function SettingsPage({ active = true, preview = false, appInfo = null }) {
           <span className="settings-label">播放与缓存</span>
           <label className="proxy-switch-row"><input type="checkbox" checked={settings.cache_next_episode !== false} onChange={event => update('cache_next_episode', event.target.checked)} /><span className="proxy-switch-text">缓存后续 2 集<em>开始播放后最多预取接下来两集可在线播放的分集，减少连续切集等待；会使用网络流量。</em></span></label>
           <label className="proxy-switch-row"><input type="checkbox" checked={settings.compat_mode !== false} onChange={event => update('compat_mode', event.target.checked)} /><span className="proxy-switch-text">自动兼容模式<em>无法解码时尝试转码播放，解决部分黑屏有声问题。</em></span></label>
+          <label className="proxy-switch-row"><input type="checkbox" aria-label="GPU 安全模式" checked={settings.gpu_safe_mode === true} onChange={event => update('gpu_safe_mode', event.target.checked)} /><span className="proxy-switch-text">GPU 安全模式<em>播放时画面卡死、花屏或显卡驱动异常时使用：关闭硬件加速并强制用软件转码，避免继续驱动显卡。保存后需重启应用生效。{settings.gpu_safe_mode_auto === true ? '检测到近期显卡驱动异常，已自动开启。' : ''}</em></span></label>
           <label className="proxy-switch-row"><input type="checkbox" checked={settings.auto_delete_watched === true} onChange={event => update('auto_delete_watched', event.target.checked)} /><span className="proxy-switch-text">看完自动删除<em>看完一集后删除该集已下载的视频、在线播放缓存和转码缓存。下载文件会永久删除；需要时可重新下载。保存后生效。</em></span></label>
           <label className="proxy-switch-row"><input type="checkbox" aria-label="优先使用红果 App 搜索" checked={settings.search_app_enabled === true} onChange={event => update('search_app_enabled', event.target.checked)} /><span className="proxy-switch-text">优先使用红果 App 搜索<em>失败或空结果自动回退官网；关闭此项时，官网不可用仍会尝试 App 备用搜索。</em></span></label>
         </div>

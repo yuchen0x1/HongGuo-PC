@@ -132,10 +132,32 @@ store.setErrorHandler?.(payload => {
 // 若显卡不支持、或被 Chromium 的 GPU 黑名单挡掉，就会出现「黑屏但有声音」。
 // 这里主动开启平台 HEVC 解码并放宽黑名单，能救回相当一部分机器；
 // 仍然不行的，由「兼容模式转码」兜底（见 transcodeForPlayback）。
-app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport,PlatformHEVCEncoderSupport');
-app.commandLine.appendSwitch('ignore-gpu-blocklist');
-// 允许在无硬件解码时也尽量使用平台解码器
-app.commandLine.appendSwitch('disable-features', 'UseChromeOSDirectVideoDecoder');
+//
+// GPU 安全模式（见 src/native/gpu-safety.js）：显卡驱动异常会触发 nvlddmkm
+// Event 14 / 系统 TDR，表现为画面冻结但声音继续。此时必须避免继续驱动 GPU：
+// 关闭硬件加速、不再强制 HEVC 硬解/忽略黑名单，并强制兼容转码只用 libx264。
+const gpuSafety = require('./src/native/gpu-safety');
+function loadLaunchGpuSafety() {
+  let savedSettings = null;
+  try {
+    if (typeof app.getPath === 'function') {
+      savedSettings = gpuSafety.readSettingsFile(path.join(app.getPath('userData'), 'data.json'));
+    }
+  } catch (_) { savedSettings = null; }
+  let events = [];
+  // 仅打包后的 Windows 资料且用户从未选择过该开关时自动检测；新资料（无 data.json）
+  // 不检测，避免把其他程序的显卡事件算到本应用。查询限时 1.5 秒，失败按无事件处理。
+  if (savedSettings && !Object.prototype.hasOwnProperty.call(savedSettings, gpuSafety.GPU_SAFE_MODE_KEY)
+    && app.isPackaged === true && process.platform === 'win32') {
+    try { events = gpuSafety.scanWindowsGpuHangEventsSync({ timeoutMs: 1500 }); } catch (_) { events = []; }
+  }
+  return gpuSafety.decideGpuSafeMode({ settings: savedSettings || {}, events });
+}
+let gpuLaunch = { safeMode: false, auto: false, reason: 'default', events: [] };
+try { gpuLaunch = loadLaunchGpuSafety(); }
+catch (error) { console.warn('[GPU] 安全模式检测失败，按默认配置启动:', error.message); }
+gpuSafety.applyGpuLaunchPolicy(app, gpuLaunch.safeMode);
+if (gpuLaunch.safeMode) console.log(`[GPU] 已启用 GPU 安全模式（${gpuLaunch.reason}）`);
 
 
 // ===== 在线播放：自定义流协议（内存缓存 + Range 支持）=====
@@ -4084,12 +4106,14 @@ async function pickH264Encoder(ffmpegPath, task) {
   });
   if (task?.cancelled) throw new Error('已取消');
 
-  const candidates = (process.platform === 'darwin'
+  const available = (process.platform === 'darwin'
     ? ['h264_videotoolbox', 'libx264']
     : ['h264_nvenc', 'h264_qsv', 'h264_amf', 'h264_mf', 'libx264']).filter((e) =>
     list.includes(e)
   );
-  if (!candidates.includes('libx264')) candidates.push('libx264'); // 软件兜底
+  const candidates = gpuSafety.h264EncoderCandidates({
+    platform: process.platform, available, safeMode: gpuLaunch.safeMode,
+  });
 
   const works = (enc) =>
     new Promise((resolve) => {
@@ -5246,7 +5270,7 @@ ipcMain.handle('select-folder', async () => {
   return result.filePaths[0];
 });
 
-const SETTINGS_KEYS = ['locale', 'root', 'name_format', 'max_concurrent', 'download_quality', 'download_metadata', 'export_text', 'auto_delete_watched', 'compat_mode', 'cache_next_episode', 'picture_in_picture_mode', 'show_danmaku_controls', 'app_updates_enabled', 'watch_updates_enabled', 'watch_sequels_enabled', 'watch_notifications_enabled', 'search_app_enabled', 'close_to_tray', 'proxy_enabled', 'proxy_mode', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password'];
+const SETTINGS_KEYS = ['locale', 'root', 'name_format', 'max_concurrent', 'download_quality', 'download_metadata', 'export_text', 'auto_delete_watched', 'compat_mode', 'cache_next_episode', 'picture_in_picture_mode', 'show_danmaku_controls', 'gpu_safe_mode', 'app_updates_enabled', 'watch_updates_enabled', 'watch_sequels_enabled', 'watch_notifications_enabled', 'search_app_enabled', 'close_to_tray', 'proxy_enabled', 'proxy_mode', 'proxy_host', 'proxy_port', 'proxy_username', 'proxy_password'];
 
 function normalizeTextExportKinds(value) {
   return { danmaku: value?.danmaku === true, comments: value?.comments === true, reviews: value?.reviews === true };
@@ -5271,6 +5295,11 @@ function applyEditableSettings(current, incoming) {
     if (Object.prototype.hasOwnProperty.call(source, key)) merged[key] = source[key];
   }
   if (Object.prototype.hasOwnProperty.call(source, 'export_text')) merged.export_text = normalizeTextExportKinds(source.export_text);
+  if (Object.prototype.hasOwnProperty.call(source, 'gpu_safe_mode')) {
+    merged.gpu_safe_mode = source.gpu_safe_mode === true;
+    // 用户明确改动或关闭后，不再保留“自动开启”的来源标记。
+    if (merged.gpu_safe_mode !== (current.gpu_safe_mode === true) || !merged.gpu_safe_mode) merged.gpu_safe_mode_auto = false;
+  }
   if (Object.prototype.hasOwnProperty.call(source, 'close_to_tray')) merged.close_to_tray = source.close_to_tray === true;
   if (source.clear_proxy_password === true) merged.proxy_password = '';
   else if (typeof source.proxy_password === 'string' && source.proxy_password.length > 0) merged.proxy_password = source.proxy_password;
@@ -6362,6 +6391,15 @@ if (hasSingleInstanceLock) app.whenReady().then(async () => {
   try {
     const dataFile = path.join(app.getPath('userData'), 'data.json');
     store.init(dataFile, { safeStorage });
+    if (gpuLaunch.auto) {
+      try {
+        const saved = store.getSettings() || {};
+        store.saveSettings({ ...saved, gpu_safe_mode: true, gpu_safe_mode_auto: true });
+        console.log('[GPU] 检测到近期显卡驱动异常，已保存并启用 GPU 安全模式');
+      } catch (error) {
+        console.warn('[GPU] 无法保存自动安全模式设置:', error.message);
+      }
+    }
     setDeviceIdentityFile(path.join(app.getPath('userData'), 'danmaku-client.json'));
     loadDownloadTasks();
     loadSeriesRegistry();

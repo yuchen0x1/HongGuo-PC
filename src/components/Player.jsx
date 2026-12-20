@@ -263,6 +263,7 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
 
   // 兼容模式：本机解不了 HEVC 时转码为 H.264
   const [autoCompat, setAutoCompat] = useState(true);
+  const [gpuSafeMode, setGpuSafeMode] = useState(false);
   const [compatMap, setCompatMap] = useState({});         // vidIndex -> 转码后 url
   const [compatProgress, setCompatProgress] = useState(null); // {vidIndex, percent}
   const [compatError, setCompatError] = useState('');
@@ -776,7 +777,8 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
       if (s) {
         setAutoDelete(s.auto_delete_watched === true);
         setCacheNext(s.cache_next_episode !== false);
-        setAutoCompat(s.compat_mode !== false); // 默认开启
+        setGpuSafeMode(s.gpu_safe_mode === true);
+        setAutoCompat(s.gpu_safe_mode === true || s.compat_mode !== false); // GPU 安全模式下强制兼容转码
       }
     });
     window.electronAPI.compatCacheStatus().then((r) => {
@@ -794,7 +796,8 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
         setShowDanmakuControls(settings?.show_danmaku_controls !== false);
         setAutoDelete(settings?.auto_delete_watched === true);
         setCacheNext(settings?.cache_next_episode !== false);
-        setAutoCompat(settings?.compat_mode !== false);
+        setGpuSafeMode(settings?.gpu_safe_mode === true);
+        setAutoCompat(settings?.gpu_safe_mode === true || settings?.compat_mode !== false);
       }
     }).catch(() => {
       if (!cancelled) showToast('默认下载清晰度读取失败，请确认清晰度后再下载', 'error');
@@ -2136,9 +2139,9 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
             连播 {autoNext ? '开' : '关'}
           </button>
           <button aria-pressed={autoCompat} className={`btn btn-outline ${autoCompat ? 'btn-autonext-on' : ''}`}
-            disabled={qualityLoading || playbackSettingSaving}
-            onClick={() => savePlaybackSetting('compat_mode', !autoCompat, setAutoCompat)}
-            title="无法解码时自动转码为 H.264 播放">
+            disabled={qualityLoading || playbackSettingSaving || gpuSafeMode}
+            onClick={() => { if (!gpuSafeMode) savePlaybackSetting('compat_mode', !autoCompat, setAutoCompat); }}
+            title={gpuSafeMode ? 'GPU 安全模式下固定使用软件兼容转码，避免硬件解码触发显卡驱动异常' : '无法解码时自动转码为 H.264 播放'}>
             <Zap size={15} />兼容模式 {autoCompat ? '开' : '关'}
           </button>
           <button aria-pressed={autoDelete} className={`btn btn-outline ${autoDelete ? 'btn-autonext-on' : ''}`}
