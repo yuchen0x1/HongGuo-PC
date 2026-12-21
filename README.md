@@ -55,9 +55,9 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 <!-- github-release:start -->
 
-**[v6.49](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.49)** · 2026-12-19
+**[v6.52](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.52)** · 2026-12-21
 
-本次更新重新整理了窗口导航和主要页面布局，新增汇集继续观看、下载任务、收藏更新与热播精选的首页。宽窗口下，搜索、播放和下载管理可以同时展示内容与相关操作。
+本次更新针对播放过程中画面冻结、声音继续的问题加入 GPU 安全模式：检测到近期显卡驱动异常时自动关闭硬件加速并改用软件转码，也可以在设置中手动开启。同时播放页的视频区与选集栏之间新增可拖动的分隔条，可以按需调整视频观看区域大小。
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
