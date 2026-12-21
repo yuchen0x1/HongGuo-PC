@@ -6,13 +6,15 @@
 - 必要的并行 Git 工作树放在 `.local/worktrees/`，临时分析放在 `.local/analysis/`，备份归档放在 `backups/`，构建与验收产物沿用项目内已有目录；本地资料不得进入公开发行资产。
 - 任务结束后整理临时工作树。清理前保全独有提交、未提交修改、未跟踪文件及被忽略的有效资料，并验证备份；使用 Git 正规移除工作树。目录联接只移除链接本身，不得递归删除共享目标。
 
-## 6.51 发行（准备中）
+## 6.52 发行（准备中）
 
-- 2026-12-20 修复 Issue #61 播放中画面冻结（声音继续、鼠标可动）：用户日志显示冻结瞬间 `nvlddmkm` Event 14，属显卡驱动重置，应用内无法解冻；应用侧改为避免继续驱动异常显卡。记录见 `docs/issue-61-gpu-freeze.md`、`docs/release-6.51.md`。
-- `v6.50` 冻结标签 `df1394019d5e61596171435280d7c4edf7f52227` 未发布、不移动：Windows 候选成功，但标签 Test 在 Ubuntu CI 上因 `scripts/check-gpu-safety.cjs` 依赖主机 `process.platform` 而失败。修复为测试上下文显式模拟平台，纳入 6.51；记录见 `docs/release-6.50.md`。
+- 2026-12-21 准备 6.52：承接 `v6.51` 的 Issue #61 GPU 安全模式修复，并新增播放页视频区与选集栏之间的可拖动分隔条。记录见 `docs/release-6.52.md`。
+- 分隔条：`Player.jsx`/`Player.css` 在 `.player-viewing-layout` 中增加 `role="separator"` 手柄，选集栏宽度 240–560px、视频区至少 320px，双击或 `Home`/`Enter` 恢复 320px，方向键步进 16px，宽度持久化到 `localStorage` 的 `hongguo:player-episode-width`；竖屏、窄屏单列与小窗模式隐藏。`scripts/check-window-layout.cjs` 已加对应断言。
+- 未发布标签：`v6.50` 因 `check-gpu-safety.cjs` 依赖主机平台导致 Test 失败（见 `docs/release-6.50.md`）；`v6.51` 的 Test 与 Windows 候选已通过，但分隔条在标签后提交，为不移动标签而合并为 `6.52`（见 `docs/release-6.51.md`）。
+- 2026-12-20 修复 Issue #61 播放中画面冻结（声音继续、鼠标可动）：用户日志显示冻结瞬间 `nvlddmkm` Event 14，属显卡驱动重置，应用内无法解冻；应用侧改为避免继续驱动异常显卡。记录见 `docs/issue-61-gpu-freeze.md`。
 - `src/native/gpu-safety.js` 为唯一启动策略：安全模式调用 `app.disableHardwareAcceleration()` 并移除三个 GPU 强制开关；正常模式保持原开关。打包 Windows 且已有 `data.json`、用户未选择过 `gpu_safe_mode` 时，启动早期同步查询最近 7 天的 `nvlddmkm` Event 14 / `Display` Event 4101（`wevtutil` 限时 1.5 秒，失败按无事件），命中则自动启用并保存 `gpu_safe_mode: true` / `gpu_safe_mode_auto: true`；用户明确关闭后不再自动开启。
 - 安全模式下兼容转码只允许 `libx264`；设置页新增「GPU 安全模式」开关，播放器强制开启兼容模式并锁定按钮。设置保存关闭时清除 `gpu_safe_mode_auto`，保存其他字段时保留。
-- 验证：新增 9 项单元测试与 `scripts/check-gpu-safety.cjs` 7 项；全量单元 803/803 通过；平台检查 123/124 通过（唯一失败为既有本机 `check-installer-payload.cjs` 截断产物问题）；未在实机复测冻结。6.51 候选与发布回执待补。
+- 验证：新增 9 项单元测试与 `scripts/check-gpu-safety.cjs` 7 项；全量单元 803/803 通过；平台检查 123/124 通过（唯一失败为既有本机 `check-installer-payload.cjs` 截断产物问题）；未在实机复测冻结、未做真实鼠标拖动验收。6.52 候选与发布回执待补。
 
 ## 6.48 发行
 
