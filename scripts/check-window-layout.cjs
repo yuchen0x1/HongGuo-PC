@@ -58,6 +58,15 @@ for (const file of fs.readdirSync(sourceRoot, { recursive: true }).filter(file =
 }
 console.log('PASS responsive CSS preserves font sizes across window dimensions');
 
+const playerSource = fs.readFileSync(path.join(sourceRoot, 'components/Player.jsx'), 'utf8');
+const playerCss = fs.readFileSync(path.join(sourceRoot, 'components/Player.css'), 'utf8');
+assert.match(playerSource, /role="separator"[\s\S]*?aria-label="调整视频与选集宽度"/, 'player exposes a draggable video/episode divider');
+assert.match(playerSource, /hongguo:player-episode-width/, 'player remembers the chosen episode panel width');
+assert.match(playerSource, /PLAYER_VIDEO_MIN_WIDTH/, 'dragging keeps a minimum video width');
+assert.match(playerCss, /--player-episode-width/, 'player grid uses the resizable episode column width');
+assert.match(playerCss, /body\.player-resizing/, 'dragging locks the resize cursor');
+console.log('PASS player divider resizes the video area, remembers the width and keeps the video minimum');
+
 // Appearance preferences use the same local profile as the existing theme.
 const vm = require('node:vm');
 const { transformSync } = require('esbuild');

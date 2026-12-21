@@ -27,6 +27,11 @@ const MAX_PREFETCH_ATTEMPTS = 3;
 const PREFETCH_AHEAD = 2;
 const AUTO_ONLINE_QUALITIES = ['1080p', '720p', 'auto'];
 const PLAYBACK_PREFERENCES_KEY = 'hongguo:playback-preferences';
+const PLAYER_EPISODE_WIDTH_KEY = 'hongguo:player-episode-width';
+const PLAYER_EPISODE_WIDTH_DEFAULT = 320;
+const PLAYER_EPISODE_WIDTH_MIN = 240;
+const PLAYER_EPISODE_WIDTH_MAX = 560;
+const PLAYER_VIDEO_MIN_WIDTH = 320;
 const PLAYBACK_SOURCES = new Set(['web', 'app', 'api', 'xifan', 'custom']);
 const PLAYBACK_STAGES = new Set(['source', 'media', 'hls', 'manifest', 'segment', 'decrypt', 'decode', 'first-frame', 'player']);
 const PLAYBACK_ROUTE_STATUSES = new Set(['skipped', 'failed', 'address-found', 'media-failed', 'ready']);
@@ -179,6 +184,13 @@ const readPlaybackPreferences = () => {
     muted: saved?.muted === true,
   };
 };
+const readEpisodePanelWidth = () => {
+  try {
+    const saved = Number(window.localStorage.getItem(PLAYER_EPISODE_WIDTH_KEY));
+    if (Number.isFinite(saved) && saved >= PLAYER_EPISODE_WIDTH_MIN && saved <= PLAYER_EPISODE_WIDTH_MAX) return Math.round(saved);
+  } catch {}
+  return PLAYER_EPISODE_WIDTH_DEFAULT;
+};
 
 const prefetchKey = (seriesId, vid, quality) => JSON.stringify([String(seriesId || ''), String(vid || ''), quality || 'auto']);
 
@@ -199,6 +211,86 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
   const playbackSettingPending = useRef(false);
   const [windowFill, setWindowFill] = useState(false);
   useEffect(() => { if (!portrait || !active) setWindowFill(false); }, [portrait, active]);
+  // 视频区与选集栏之间的分隔条：可左右拖动调整选集栏宽度，从而改变视频观看区域大小。
+  const [episodePanelWidth, setEpisodePanelWidth] = useState(readEpisodePanelWidth);
+  const [episodeResizing, setEpisodeResizing] = useState(false);
+  const episodeWidthRef = useRef(episodePanelWidth);
+  episodeWidthRef.current = episodePanelWidth;
+  const episodeResizeDragRef = useRef(null);
+  const viewingLayoutRef = useRef(null);
+  const clampEpisodePanelWidth = useCallback(value => {
+    const container = viewingLayoutRef.current;
+    const available = container?.clientWidth || 0;
+    const maxByVideo = available > 0
+      ? Math.max(PLAYER_EPISODE_WIDTH_MIN, Math.min(PLAYER_EPISODE_WIDTH_MAX, available - PLAYER_VIDEO_MIN_WIDTH - 16))
+      : PLAYER_EPISODE_WIDTH_MAX;
+    const numeric = Number.isFinite(value) ? value : PLAYER_EPISODE_WIDTH_DEFAULT;
+    return Math.round(Math.min(maxByVideo, Math.max(PLAYER_EPISODE_WIDTH_MIN, numeric)));
+  }, []);
+  const commitEpisodePanelWidth = useCallback(value => {
+    const next = clampEpisodePanelWidth(value);
+    episodeWidthRef.current = next;
+    setEpisodePanelWidth(next);
+    return next;
+  }, [clampEpisodePanelWidth]);
+  const saveEpisodePanelWidth = useCallback(value => {
+    try { window.localStorage.setItem(PLAYER_EPISODE_WIDTH_KEY, String(value)); } catch {}
+  }, []);
+  useEffect(() => {
+    if (!episodeResizing) return undefined;
+    document.body.classList.add('player-resizing');
+    return () => document.body.classList.remove('player-resizing');
+  }, [episodeResizing]);
+  useEffect(() => {
+    if (portrait || !active) return undefined;
+    const element = viewingLayoutRef.current;
+    if (!element) return undefined;
+    const reclamp = () => {
+      const next = clampEpisodePanelWidth(episodeWidthRef.current);
+      if (next !== episodeWidthRef.current) commitEpisodePanelWidth(next);
+    };
+    reclamp();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(reclamp) : null;
+    observer?.observe(element);
+    window.addEventListener('resize', reclamp);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', reclamp);
+    };
+  }, [portrait, active, clampEpisodePanelWidth, commitEpisodePanelWidth]);
+  const startEpisodeResize = event => {
+    if (portrait || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    event.preventDefault();
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
+    episodeResizeDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: episodeWidthRef.current };
+    setEpisodeResizing(true);
+  };
+  const moveEpisodeResize = event => {
+    const drag = episodeResizeDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    commitEpisodePanelWidth(drag.startWidth - (event.clientX - drag.startX));
+  };
+  const endEpisodeResize = event => {
+    const drag = episodeResizeDragRef.current;
+    if (!drag || (event.pointerId !== undefined && drag.pointerId !== event.pointerId)) return;
+    episodeResizeDragRef.current = null;
+    setEpisodeResizing(false);
+    try { event.currentTarget.releasePointerCapture?.(drag.pointerId); } catch {}
+    saveEpisodePanelWidth(episodeWidthRef.current);
+  };
+  const resetEpisodePanelWidth = () => {
+    saveEpisodePanelWidth(commitEpisodePanelWidth(PLAYER_EPISODE_WIDTH_DEFAULT));
+  };
+  const handleEpisodeResizeKeyDown = event => {
+    if (portrait) return;
+    let next = null;
+    if (event.key === 'ArrowLeft') next = episodeWidthRef.current + 16;
+    else if (event.key === 'ArrowRight') next = episodeWidthRef.current - 16;
+    else if (event.key === 'Home' || event.key === 'Enter') next = PLAYER_EPISODE_WIDTH_DEFAULT;
+    if (next === null) return;
+    event.preventDefault();
+    saveEpisodePanelWidth(commitEpisodePanelWidth(next));
+  };
   const [seriesList, setSeriesList] = useState([]);
   const [activeSeriesId, setActiveSeriesId] = useState('');
   const [pictureChoice, setPictureChoice] = useState(null);
@@ -2314,7 +2406,8 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
         </div>
       )}
 
-      <div className="player-viewing-layout">
+      <div className={`player-viewing-layout ${episodeResizing ? 'episode-resizing' : ''}`} ref={viewingLayoutRef}
+        style={{ '--player-episode-width': `${episodePanelWidth}px` }}>
       {/* 播放区 */}
       <div className="player-floating-slot" ref={floatingPlayer.attachSlot}>
         {floatingPlayer.floating && <div className="player-floating-placeholder" role="status">
@@ -2638,6 +2731,26 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
           </div>
         )}
       </div>, floatingPlayer.host)}
+
+      {!portrait && (
+        <div
+          className={`player-resize-handle ${episodeResizing ? 'dragging' : ''}`}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="调整视频与选集宽度"
+          aria-valuemin={PLAYER_EPISODE_WIDTH_MIN}
+          aria-valuemax={PLAYER_EPISODE_WIDTH_MAX}
+          aria-valuenow={episodePanelWidth}
+          tabIndex={0}
+          title="左右拖动调整视频观看大小，双击恢复默认"
+          onPointerDown={startEpisodeResize}
+          onPointerMove={moveEpisodeResize}
+          onPointerUp={endEpisodeResize}
+          onPointerCancel={endEpisodeResize}
+          onDoubleClick={resetEpisodePanelWidth}
+          onKeyDown={handleEpisodeResizeKeyDown}
+        ><span aria-hidden="true" /></div>
+      )}
 
       <section className="player-episode-panel" id="player-episode-panel" aria-label="选集">
       <h3 className="portrait-episode-heading">选集</h3>
