@@ -27,6 +27,11 @@
 - 全量单元测试 803/803 通过；`node scripts/check-compat-lifecycle.cjs` 14 项、`check-player-recovery.cjs` 15 项、`src/components/check-ui-state.cjs` 全部通过；`npm run build:react` 通过。
 - `npm test` 中 124 项平台检查有 123 项通过；唯一失败为既有 `check-installer-payload.cjs`（本机云同步目录 `dist/win-unpacked` 主程序被截断，6.49 发行文档已记录，与本轮改动无关）。
 
+## 后续（Issue #62）
+
+- Issue #62 于 2026-12-21 19:26 自动上报同一现象（画面冻结、声音继续、鼠标可动），应用版本仍为 6.49.0，显卡 RTX 4060 Ti / 驱动 621.47；系统日志含 12-20 15:20、12-20 19:43、12-21 19:26 的 `nvlddmkm` Event 14 及 12-21 18:45 的 `LiveKernelReports\WATCHDOG` 转储。
+- 该上报早于 6.52 发布（21:15）。升级到 6.52 后，首次启动时 7 天窗口内即可命中这些 Event 14，自动启用 GPU 安全模式；若 6.52+ 仍出现冻结，说明需要进一步排查驱动或增加运行中检测，应重新打开 issue。
+
 ## 限制
 
 - 未在反馈者机器或真实 GPU 冻结场景复测；安全模式的作用是避免应用继续驱动已异常的显卡，不能修复 NVIDIA 驱动本身，也不能让已经冻结的显示输出恢复。
