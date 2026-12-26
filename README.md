@@ -55,9 +55,9 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 <!-- github-release:start -->
 
-**[v6.52](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.52)** · 2026-12-21
+**[v6.53](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.53)** · 2026-12-26
 
-本次更新针对播放过程中画面冻结、声音继续的问题加入 GPU 安全模式：检测到近期显卡驱动异常时自动关闭硬件加速并改用软件转码，也可以在设置中手动开启。同时播放页的视频区与选集栏之间新增可拖动的分隔条，可以按需调整视频观看区域大小。
+本次更新修复自定义代理的两处实际使用问题：用户名或密码含特殊字符时「测试代理通过但接口与下载认证失败」，以及 SOCKS 代理可保存但接口与下载必败。同时升级网络请求库 axios 修复已知安全漏洞，并修复播放页分隔条在异常丢失鼠标捕获或窗口切换失焦后仍跟随鼠标改变宽度的问题。
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
