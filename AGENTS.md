@@ -6,9 +6,12 @@
 - 必要的并行 Git 工作树放在 `.local/worktrees/`，临时分析放在 `.local/analysis/`，备份归档放在 `backups/`，构建与验收产物沿用项目内已有目录；本地资料不得进入公开发行资产。
 - 任务结束后整理临时工作树。清理前保全独有提交、未提交修改、未跟踪文件及被忽略的有效资料，并验证备份；使用 Git 正规移除工作树。目录联接只移除链接本身，不得递归删除共享目标。
 
-## 6.53 发行（准备中）
+## 6.53 发行
 
-- 2026-12-21 源码版本升至 `6.53.0`，`scripts/check-windows-installer.cjs` 的 `previousRelease` 基线更新为 6.52.0（安装器 SHA-256 `a1207ddff745b4c2058965a982db811eca414b42c7d0ebf604a50c77452a8088`）。2026-12-26 完成审查修复与发行说明 `docs/releases/release-notes.md`。
+- 6.53（内部 `6.53.0`）已于 2026-12-26 正式发布，标签 `v6.53`，冻结源码 `ca3ce26a815f2c8cad8cdd6bb1140b8a84c6b11a`；安装器 SHA-256 `f42d342467d4b92422dfc7b434565ddf4cc5629152dadfa03aef8589f00f7bdd`（157,210,505 字节）。发行回执见 `docs/release-6.53.md`。main 上 `package.json` 保持 `6.53.0`、`previousRelease` 保持 6.52.0（否则 `--config` 的版本递增断言会失败）；下一轮 bump 到 `6.54.0` 时必须同步把 `previousRelease` 改为 6.53.0（SHA-256 `f42d342467d4b92422dfc7b434565ddf4cc5629152dadfa03aef8589f00f7bdd`）。
+- 同提交 CI：标签 Test `51956400422` 与 Windows 候选 `51956400462` 成功（807/807 单元测试、124 项平台检查、安装载荷逐字节核对、首启浅色、隔离安装、同版本重装、6.52.0→6.53.0 真实安装器升级）；发布 `51957902059`、README 同步 `51957987960`（提交 `d09be56`）成功。正式资产严格为 6.53 安装 EXE 与 `latest.yml`。
+- 本机验收边界：未在显卡冻结实机复测、未做真机人工拖动与安装版逐集实播；仅 ByteVC2 分集仍不支持。PR #64（axios 1.22.0）已被 1.23.0 取代并关闭。`check-windows-installer.cjs` 末尾曾硬编码打印 `real 1.80`（实际 `previousRelease` 与 `installer-result.json` 均为真实版本），已在 main 改为插值真实版本。
+- 历史背景：2026-12-21 源码版本升至 `6.53.0` 时 `previousRelease` 为 6.52.0（SHA-256 `a1207ddff745b4c2058965a982db811eca414b42c7d0ebf604a50c77452a8088`）。
 - 代理规则：自定义代理仅允许 HTTP/HTTPS（含 Clash 混合端口），`validateProxyDraft` 与 `test-proxy` 拒绝 SOCKS4/SOCKS5/FTP；旧 SOCKS 配置启动时经 `applyProxyForStartup` 临时直连且不改写落盘设置。设置页预设为 7890/7897/10809/8080。
 - 凭据规则：axios 环境代理分支不会 decode URL 中的 `username/password`，含特殊字符或中文的密码经环境变量会变成编码串导致 407。`main.js` 的 `axiosProxyOptionFromUrl` 生成带原始 `auth` 的显式 proxy，自定义模式下由 axios 请求拦截器接管未显式指定 `config.proxy` 的 http(s) 请求（尊重 `proxy: false` 与非 http 目标），`test-proxy` 复用同一构造函数，保证测试与业务线上凭据一致。
 - axios 已升至 `1.23.0`（修复 GHSA-26pv-57r2-4g6r），不再依赖外部 `proxy-from-env`；`check-proxy-routing.cjs` 与 `check-download-safety.cjs` 改为 VM 加载 `axios/unsafe/helpers/proxyFromEnv.js`（去掉 `export ` 后导出 `getProxyForUrl`）。`builder-util-runtime@9.7.0` 已显式列入 `dependencies`。

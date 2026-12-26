@@ -360,7 +360,7 @@ async function runInstallerCheck() {
     fs.writeFileSync(path.join(out, 'installer-result.json'), JSON.stringify(result, null, 2) + '\n');
     if (cleanupError) throw cleanupError;
   }
-  console.log('Windows NSIS smoke: PASS (installation, launch, metadata, account retention, actual account uninstall, real 1.80 upgrade retention)');
+  console.log(`Windows NSIS smoke: PASS (installation, launch, metadata, account retention, actual account uninstall, real ${previousRelease.version} → ${pkg.version} upgrade retention)`);
 }
 
 function accountCookieFixture() {
