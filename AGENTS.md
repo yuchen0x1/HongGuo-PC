@@ -8,8 +8,14 @@
 
 ## 6.53 发行（准备中）
 
-- 2026-12-21 源码版本升至 `6.53.0`，`scripts/check-windows-installer.cjs` 的 `previousRelease` 基线更新为 6.52.0（安装器 SHA-256 `a1207ddff745b4c2058965a982db811eca414b42c7d0ebf604a50c77452a8088`）；发行说明待 6.53 实际改动确定后补充。
-- Issue #62 为 #61 同根因的再次自动上报（6.49.0，2026-12-21 19:26，早于 6.52 发布），6.52 启动时的 7 天窗口检测可命中其日志中的 `nvlddmkm` Event 14；已回复并关闭 #61/#62，若 6.52+ 仍复现需重新打开。
+- 2026-12-21 源码版本升至 `6.53.0`，`scripts/check-windows-installer.cjs` 的 `previousRelease` 基线更新为 6.52.0（安装器 SHA-256 `a1207ddff745b4c2058965a982db811eca414b42c7d0ebf604a50c77452a8088`）。2026-12-26 完成审查修复与发行说明 `docs/releases/release-notes.md`。
+- 代理规则：自定义代理仅允许 HTTP/HTTPS（含 Clash 混合端口），`validateProxyDraft` 与 `test-proxy` 拒绝 SOCKS4/SOCKS5/FTP；旧 SOCKS 配置启动时经 `applyProxyForStartup` 临时直连且不改写落盘设置。设置页预设为 7890/7897/10809/8080。
+- 凭据规则：axios 环境代理分支不会 decode URL 中的 `username/password`，含特殊字符或中文的密码经环境变量会变成编码串导致 407。`main.js` 的 `axiosProxyOptionFromUrl` 生成带原始 `auth` 的显式 proxy，自定义模式下由 axios 请求拦截器接管未显式指定 `config.proxy` 的 http(s) 请求（尊重 `proxy: false` 与非 http 目标），`test-proxy` 复用同一构造函数，保证测试与业务线上凭据一致。
+- axios 已升至 `1.23.0`（修复 GHSA-26pv-57r2-4g6r），不再依赖外部 `proxy-from-env`；`check-proxy-routing.cjs` 与 `check-download-safety.cjs` 改为 VM 加载 `axios/unsafe/helpers/proxyFromEnv.js`（去掉 `export ` 后导出 `getProxyForUrl`）。`builder-util-runtime@9.7.0` 已显式列入 `dependencies`。
+- 分隔条兜底：`Player.jsx` 的 `endEpisodeResize` 先清 `episodeResizeDragRef.current` 再 `releasePointerCapture`（防重入），手柄监听 `onLostPointerCapture`，拖动中监听窗口 `blur` 结束拖动并保存宽度。
+- `gpu-safety.js` 的 `parseEventXml` 兼容单/双引号属性（同一属性引号须配对）；本机 `wevtutil` 实际输出为单引号，原“单引号导致检测失效”猜测已排除。
+- Issue #62 为 #61 同根因的再次自动上报（6.49.0，2026-12-21 19:26，早于 6.52 发布），6.52 启动时的 7 天窗口检测可命中其日志中的 `nvlddmkm` Event 14；已回复并关闭 #61/#62，若 6.52+ 仍复现需重新打开。Issue #63 为 12-24 播放健康探针短暂失败自动上报，探针恢复后已自动关闭。
+- 本机测试注意：WorkBuddy 环境默认开启 `CODEBUDDY_SAFE_DELETE_*` 批量删除阈值 50 拦截，会拦截 HLS/合并等测试脚本对 `.local/analysis` 下临时分段的清理并造成硬链接/403 断言级联假失败；本地全量测试需在非沙箱且调高阈值后运行，正式发布门禁以 GitHub CI 候选为准。
 
 ## 6.52 发行
 

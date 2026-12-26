@@ -14,8 +14,11 @@
 | Electron | 44.9.1 | MIT | https://github.com/electron/electron |
 | React | 18.3.1 | MIT | https://github.com/facebook/react |
 | React DOM | 18.3.1 | MIT | https://github.com/facebook/react |
-| axios | 1.20.0 | MIT | https://github.com/axios/axios |
-| electron-updater | 6.8.9 | MIT | https://github.com/electron-userland/electron-builder |
+| axios | 1.23.0 | MIT | https://github.com/axios/axios |
+| electron-updater | 6.8.11 | MIT | https://github.com/electron-userland/electron-builder |
+| builder-util-runtime | 9.7.0 | MIT | https://github.com/electron-userland/electron-builder |
+
+axios 1.23.0 内置的环境代理解析器（`proxyFromEnv.js`）改编自 `proxy-from-env` 2.1.0，版权归 Rob Wu 与贡献者所有（MIT 许可），原始许可声明已随源码内嵌保留。
 
 Electron 打包产物中已包含 Chromium 与 Node.js 的许可声明：
 

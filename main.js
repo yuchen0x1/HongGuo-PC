@@ -341,7 +341,7 @@ const sessionProxyConfigs = new WeakMap();
 let proxyApplyVersion = 0;
 let desiredProxyConfig = null;
 
-// proxy-from-env 2.1.0 没有 env 参数；按相同规则解析启动快照，测试与真实依赖逐例对照。
+// axios 内置的 proxyFromEnv 直接读 process.env，没有 env 参数；按相同规则解析启动快照，测试与真实实现逐例对照。
 function snapshotProxyUrl(targetUrl = 'https://www.baidu.com') {
   let target;
   try { target = new URL(targetUrl); } catch (_) { return null; }
@@ -437,8 +437,8 @@ function publicProxyError(message, settings, resolved) {
 }
 
 /**
- * 把代理写进环境变量，axios 会自动读取（proxy-from-env），
- * 因此红果 API 解析与视频下载都会走代理，无需改动业务代码。
+ * 把代理写进环境变量供 axios 内置的 proxyFromEnv 读取（兜底无显式 proxy 的请求），
+ * 自定义模式还会通过 customProxyAxiosOption 传显式 proxy 配置以保留原始认证字符。
  */
 function applyProxyToEnv(resolved) {
   for (const key of PROXY_ENV_KEYS) {
@@ -537,9 +537,55 @@ function validateProxyDraft(settings) {
   if (!resolved.url) throw new Error('请填写完整的代理地址与端口');
   let url;
   try { url = new URL(resolved.url); } catch (_) { throw new Error('代理地址格式无效'); }
-  if (!['http:', 'https:', 'socks4:', 'socks5:'].includes(url.protocol)) throw new Error('仅支持 HTTP、HTTPS、SOCKS4 或 SOCKS5 代理');
+  if (!['http:', 'https:'].includes(url.protocol)) {
+    throw new Error('仅支持 HTTP、HTTPS 代理；SOCKS 代理请填写同一代理软件的 HTTP 或混合端口');
+  }
   if (!url.hostname) throw new Error('代理地址格式无效');
   if (!proxyRuleForSession(resolved)) throw new Error('代理地址无法用于系统网络设置');
+}
+
+/**
+ * axios 的环境代理分支直接取 URL 中百分号编码后的 username/password 生成 Basic 认证，
+ * 含 @、%、: 或中文的密码会变成编码串导致 407（测试路由手动解码却正常）。
+ * 给自定义代理生成显式 axios proxy 配置（原始字符 auth），保证测试与业务请求一致。
+ */
+function axiosProxyOptionFromUrl(value) {
+  if (!value) return false;
+  const url = new URL(value);
+  const option = {
+    protocol: url.protocol.replace(':', ''),
+    host: url.hostname,
+    port: Number(url.port) || (url.protocol === 'https:' ? 443 : 80),
+  };
+  if (url.username || url.password) {
+    let username = url.username, password = url.password || '';
+    try { username = decodeURIComponent(username); password = decodeURIComponent(password); } catch (_) {}
+    option.auth = { username, password };
+  }
+  return option;
+}
+
+function customProxyAxiosOption(resolved = desiredProxyConfig) {
+  if (resolved?.mode !== 'custom' || !resolved.url) return null;
+  try {
+    const option = axiosProxyOptionFromUrl(resolved.url);
+    if (!option || !['http', 'https'].includes(option.protocol)) return null;
+    return option;
+  } catch (_) { return null; }
+}
+
+// 所有业务模块共用 require('axios') 默认实例；只接管未显式指定 proxy 的 http(s) 请求，
+// 尊重调用方的 proxy: false（如可信 DNS 防护）或自定义 proxy。
+if (axios.interceptors?.request?.use) {
+  axios.interceptors.request.use((config) => {
+    const customProxy = customProxyAxiosOption();
+    if (!customProxy || config.proxy !== undefined) return config;
+    const baseURL = config.baseURL || '';
+    const rawUrl = String(config.url || '');
+    const scheme = rawUrl.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase() || baseURL.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
+    if (scheme && scheme !== 'http' && scheme !== 'https') return config;
+    return { ...config, proxy: customProxy };
+  });
 }
 
 function applyProxyWithTimeout(settings, timeoutMs) {
@@ -5400,6 +5446,8 @@ ipcMain.handle('get-proxy-status', async () => {
 ipcMain.handle('test-proxy', async (event, draft) => {
   const settings = applyEditableSettings(getCurrentSettings(), draft);
   const resolved = resolveProxyConfig(settings);
+  try { validateProxyDraft(settings); }
+  catch (error) { return { success: false, error: error.message }; }
   if (resolved.mode === 'custom' && !resolved.url) {
     return { success: false, error: '请填写完整的代理地址与端口' };
   }
@@ -5407,11 +5455,8 @@ ipcMain.handle('test-proxy', async (event, draft) => {
   // 只测 API/下载路由。system 使用启动快照，避免未保存的草稿读到当前手动/直连环境。
   let proxyOption = false;
   if (resolved.url) {
-    try {
-      const url = new URL(resolved.url);
-      proxyOption = { protocol: url.protocol.replace(':', ''), host: url.hostname, port: Number(url.port) || (url.protocol === 'https:' ? 443 : 80) };
-      if (url.username) proxyOption.auth = { username: decodeURIComponent(url.username), password: decodeURIComponent(url.password) };
-    } catch (_) { return { success: false, error: '代理地址格式无效' }; }
+    try { proxyOption = axiosProxyOptionFromUrl(resolved.url); }
+    catch (_) { return { success: false, error: '代理地址格式无效' }; }
   }
 
   const started = Date.now();

@@ -760,7 +760,8 @@ async function check(name, run) { try { await run(); console.log('PASS ' + name)
     const h = load({}, {}, { [key]: startup });
     // Execute axios's real environment resolver against the isolated app environment.
     const proxyModule = { exports: {} };
-    vm.runInNewContext(fs.readFileSync(req.resolve('proxy-from-env'), 'utf8'), { require: req, module: proxyModule, exports: proxyModule.exports, process: h.context.process, URL });
+    const proxyResolverCode = fs.readFileSync(req.resolve('axios/unsafe/helpers/proxyFromEnv.js'), 'utf8').replace(/^export function /gm, 'function ');
+    vm.runInNewContext(`${proxyResolverCode}\nmodule.exports = { getProxyForUrl };`, { module: proxyModule, exports: proxyModule.exports, process: h.context.process, URL });
     const route = () => proxyModule.exports.getProxyForUrl('https://media.example.test/episode.mp4');
     assert.equal(route(), startup);
     await h.context.applyProxySettings({ proxy_enabled: false });

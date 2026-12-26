@@ -270,14 +270,22 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
     if (!drag || drag.pointerId !== event.pointerId) return;
     commitEpisodePanelWidth(drag.startWidth - (event.clientX - drag.startX));
   };
-  const endEpisodeResize = event => {
+  const endEpisodeResize = useCallback(event => {
     const drag = episodeResizeDragRef.current;
-    if (!drag || (event.pointerId !== undefined && drag.pointerId !== event.pointerId)) return;
+    if (!drag || (event?.pointerId !== undefined && drag.pointerId !== event.pointerId)) return;
+    // 先清空拖拽状态，避免 releasePointerCapture 同步触发 lostpointercapture 造成重入。
     episodeResizeDragRef.current = null;
     setEpisodeResizing(false);
-    try { event.currentTarget.releasePointerCapture?.(drag.pointerId); } catch {}
+    try { event?.currentTarget?.releasePointerCapture?.(drag.pointerId); } catch {}
     saveEpisodePanelWidth(episodeWidthRef.current);
-  };
+  }, [saveEpisodePanelWidth]);
+  useEffect(() => {
+    if (!episodeResizing) return undefined;
+    // 窗口失焦时系统不会派发 pointerup，兜底结束拖拽避免后续悬停继续改宽度。
+    const stopOnWindowBlur = () => endEpisodeResize();
+    window.addEventListener('blur', stopOnWindowBlur);
+    return () => window.removeEventListener('blur', stopOnWindowBlur);
+  }, [episodeResizing, endEpisodeResize]);
   const resetEpisodePanelWidth = () => {
     saveEpisodePanelWidth(commitEpisodePanelWidth(PLAYER_EPISODE_WIDTH_DEFAULT));
   };
@@ -2747,6 +2755,7 @@ function Player({ target, onNavigate, onSeriesSelected, onFloatingChange, active
           onPointerMove={moveEpisodeResize}
           onPointerUp={endEpisodeResize}
           onPointerCancel={endEpisodeResize}
+          onLostPointerCapture={endEpisodeResize}
           onDoubleClick={resetEpisodePanelWidth}
           onKeyDown={handleEpisodeResizeKeyDown}
         ><span aria-hidden="true" /></div>

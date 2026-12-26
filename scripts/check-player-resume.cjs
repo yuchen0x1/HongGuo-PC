@@ -26,7 +26,9 @@ function mount({ local = false, localIndexes = [], localQuality, saved = null, t
   let pipExits = 0, floating = false;
   const floatingEvents = new Map();
   const floatingWindow = { addEventListener: (name, fn) => floatingEvents.set(name, fn), removeEventListener: name => floatingEvents.delete(name) };
+  const bodyClasses = new Set();
   const document = { activeElement: null, querySelector: () => null, fullscreenElement: null, pictureInPictureElement: null,
+    body: { classList: { add: name => bodyClasses.add(name), remove: name => bodyClasses.delete(name), contains: name => bodyClasses.has(name) } },
     pictureInPictureEnabled: true, exitPictureInPicture: async () => { pipExits++; floating = false; stage.ownerDocument = document; document.pictureInPictureElement = null; mediaEvents.get('leavepictureinpicture')?.(); render(); },
     addEventListener: (name, fn) => documentEvents.set(name, fn), removeEventListener: name => documentEvents.delete(name),
     exitFullscreen: async () => { document.fullscreenElement = null; documentEvents.get('fullscreenchange')?.(); } };
@@ -132,7 +134,7 @@ function mount({ local = false, localIndexes = [], localQuality, saved = null, t
     return event;
   };
   render();
-  return { props, render, flush, find, media, metadata, saves, prepares, transcodes, cancelled, events, timers, listenerOptions, mediaCalls, document, dispatchKey,
+  return { props, render, flush, find, media, metadata, saves, prepares, transcodes, cancelled, events, timers, listenerOptions, mediaCalls, document, bodyClasses, dispatchKey,
     releases, reports, clipboardWrites, navigator, settingsSaved, stage, scrollArea, mediaEvents,
     text: () => text(tree),
     presentFrame: () => {

@@ -75,6 +75,14 @@ test('parseEventXml extracts provider, id and fractional-second time', () => {
   assert.deepEqual(parseEventXml(''), []);
 });
 
+test('parseEventXml accepts double-quoted XML attributes and rejects mixed-quote attributes', () => {
+  const xml = '<Event><System><Provider Name="nvlddmkm"/><EventID>14</EventID>'
+    + '<TimeCreated SystemTime="2026-12-20T11:43:56.123Z"/></System></Event>'
+    + '<Event><System><Provider Name=\'broken"/><EventID>14</EventID>'
+    + '<TimeCreated SystemTime="2026-12-20T11:43:56Z"/></System></Event>';
+  assert.deepEqual(parseEventXml(xml), [{ provider: 'nvlddmkm', id: 14, time: Date.parse('2026-12-20T11:43:56.123Z') }]);
+});
+
 test('findRecentGpuHangEvents keeps only driver-hang signatures inside the window', () => {
   const now = Date.parse('2026-12-20T12:00:00.000Z');
   const recent = now - 60 * 60 * 1000;

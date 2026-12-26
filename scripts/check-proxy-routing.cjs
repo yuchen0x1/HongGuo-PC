@@ -14,11 +14,13 @@ const custom = { proxy_enabled: true, proxy_mode: 'custom', proxy_host: '127.0.0
 let failures = 0;
 function realResolver(env) {
   const module = { exports: {} };
-  vm.runInNewContext(fs.readFileSync(req.resolve('proxy-from-env'), 'utf8'), { module, exports: module.exports, process: { env }, URL });
+  const code = fs.readFileSync(req.resolve('axios/unsafe/helpers/proxyFromEnv.js'), 'utf8')
+    .replace(/^export function /gm, 'function ');
+  vm.runInNewContext(`${code}\nmodule.exports = { getProxyForUrl };`, { module, exports: module.exports, process: { env }, URL });
   return module.exports.getProxyForUrl;
 }
 function load(env, initialSettings = { root }) {
-  const handlers = {}, proxyCalls = [], requests = [], app = new EventEmitter();
+  const handlers = {}, proxyCalls = [], requests = [], requestInterceptors = [], app = new EventEmitter();
   let saved = structuredClone(initialSettings);
   const store = {
     getSettings: () => structuredClone(saved),
@@ -26,10 +28,15 @@ function load(env, initialSettings = { root }) {
   };
   Object.assign(app, { getVersion: () => 'test', getPath: () => root, commandLine: { appendSwitch() {} }, requestSingleInstanceLock: () => true, whenReady: () => ({ then() {} }) });
   const electron = { app, ipcMain: { handle: (name, fn) => handlers[name] = fn }, protocol: { registerSchemesAsPrivileged() {} }, session: { defaultSession: { setProxy: async config => proxyCalls.push(config) } } };
-  const context = vm.createContext({ require: name => name === 'electron' ? electron : name === './src/store' ? store : name === 'axios' ? { get: async (url, options) => { requests.push({ url, options }); return { status: 200 }; } } : req(name), __dirname: path.dirname(source), process: { ...process, env: { ...env } }, console: { log() {}, warn() {}, error() {} }, Buffer, URL, Response, Request, Headers, AbortController, setTimeout, clearTimeout });
+  const axiosMock = {
+    get: async (url, options) => { requests.push({ url, options }); return { status: 200 }; },
+    interceptors: { request: { use: fn => { requestInterceptors.push(fn); } } },
+  };
+  const context = vm.createContext({ require: name => name === 'electron' ? electron : name === './src/store' ? store : name === 'axios' ? axiosMock : req(name), __dirname: path.dirname(source), process: { ...process, env: { ...env } }, console: { log() {}, warn() {}, error() {} }, Buffer, URL, Response, Request, Headers, AbortController, setTimeout, clearTimeout });
   vm.runInContext(fs.readFileSync(source, 'utf8'), context, { filename: source });
   require('./fixtures/trusted-ipc.cjs')(context, handlers);
-  return { context, handlers, proxyCalls, requests, session: electron.session.defaultSession, store, saved: () => structuredClone(saved) };
+  const runRequest = config => requestInterceptors.reduce((chain, fn) => chain.then(fn), Promise.resolve(config));
+  return { context, handlers, proxyCalls, requests, requestInterceptors, runRequest, session: electron.session.defaultSession, store, saved: () => structuredClone(saved) };
 }
 async function check(name, run) {
   try { await run(); console.log('PASS ' + name); }
@@ -48,7 +55,7 @@ async function check(name, run) {
       assert.equal(h.proxyCalls.length, sessions);
     }
   });
-  await check('snapshot routing matches installed proxy-from-env for protocol, priority and bypass', () => {
+  await check('snapshot routing matches axios built-in proxy resolver for protocol, priority and bypass', () => {
     const cases = [
       [{}, target],
       [{ HTTP_PROXY: 'http://http-only:80' }, target],
@@ -89,11 +96,74 @@ async function check(name, run) {
   await check('invalid custom proxy is rejected before saving and does not change the active proxy', async () => {
     const h = load({}, { root });
     const before = h.saved(), sessions = h.proxyCalls.length;
-    const result = await h.handlers['save-settings']({}, { proxy_enabled: true, proxy_mode: 'custom', proxy_host: 'ftp://127.0.0.1', proxy_port: '21' });
-    assert.equal(result.success, false);
-    assert.match(result.error, /HTTP|HTTPS|SOCKS/);
-    assert.deepEqual(h.saved(), before, 'bad proxy must not be persisted');
-    assert.equal(h.proxyCalls.length, sessions, 'bad proxy must not be applied');
+    for (const [proxy_host, proxy_port] of [['ftp://127.0.0.1', '21'], ['socks5://127.0.0.1', '1080'], ['socks4://127.0.0.1', '1080']]) {
+      const draft = { proxy_enabled: true, proxy_mode: 'custom', proxy_host, proxy_port };
+      const result = await h.handlers['save-settings']({}, draft);
+      assert.equal(result.success, false);
+      assert.match(result.error, /HTTP/);
+      assert.deepEqual(h.saved(), before, 'bad proxy must not be persisted');
+      assert.equal(h.proxyCalls.length, sessions, 'bad proxy must not be applied');
+      const tested = await h.handlers['test-proxy']({}, draft);
+      assert.equal(tested.success, false, 'SOCKS/FTP draft must not be tested as HTTP proxy');
+      assert.match(tested.error, /HTTP/);
+      assert.equal(h.requests.length, 0, 'unsupported proxy draft must fail before network request');
+    }
+  });
+  await check('persisted SOCKS proxy falls back to direct at startup without rewriting settings', async () => {
+    const initial = { root, proxy_enabled: true, proxy_mode: 'custom', proxy_host: 'socks5://127.0.0.1', proxy_port: '1080' };
+    const h = load({}, initial);
+    const result = await h.context.applyProxyForStartup(h.context.getCurrentSettings());
+    assert.equal(result.fallback, true);
+    assert.match(result.reason, /HTTP/);
+    assert.equal(h.proxyCalls.at(-1).mode, 'direct');
+    assert.deepEqual(h.saved(), initial);
+  });
+  await check('custom proxy with special characters sends identical decoded credentials for test and business requests', async () => {
+    const h = load({});
+    assert.equal(h.requestInterceptors.length, 1, 'main must register one axios request interceptor');
+    const settings = { proxy_enabled: true, proxy_mode: 'custom', proxy_host: '127.0.0.1', proxy_port: '19192', proxy_username: 'user@name', proxy_password: 'p%ss:字' };
+    await h.context.applyProxySettings(settings);
+    const tested = await h.handlers['test-proxy']({}, settings);
+    assert.equal(tested.success, true);
+    const expectedProxy = { protocol: 'http', host: '127.0.0.1', port: 19192, auth: { username: 'user@name', password: 'p%ss:字' } };
+    const plain = value => JSON.parse(JSON.stringify(value));
+    assert.deepEqual(plain(h.requests.at(-1).options.proxy), expectedProxy, 'test route uses decoded credentials');
+    const business = await h.runRequest({ url: 'https://hongguo.test/api' });
+    assert.deepEqual(plain(business.proxy), expectedProxy, 'business route must use the same decoded credentials');
+    const explicitBypass = await h.runRequest({ url: 'https://hongguo.test/dns', proxy: false });
+    assert.equal(explicitBypass.proxy, false, 'explicit proxy:false must be respected');
+    const nonHttp = await h.runRequest({ url: 'file:///tmp/local' });
+    assert.equal(nonHttp.proxy, undefined, 'non-http targets must not be proxied');
+
+    await h.context.applyProxySettings({ proxy_enabled: false });
+    const direct = await h.runRequest({ url: 'https://hongguo.test/api' });
+    assert.equal(direct.proxy, undefined, 'direct mode leaves axios config untouched');
+  });
+  await check('real axios wire Proxy-Authorization matches original special characters on loopback proxy', async () => {
+    const http = require('node:http');
+    const realAxios = req('axios');
+    const seenHeaders = [];
+    const server = http.createServer((request, response) => {
+      seenHeaders.push(request.headers['proxy-authorization']);
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('{"ok":true}');
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const port = server.address().port;
+      const settings = { proxy_enabled: true, proxy_mode: 'custom', proxy_host: '127.0.0.1', proxy_port: String(port), proxy_username: 'user@name', proxy_password: 'p%ss:字' };
+      const h = load({}, settings);
+      await h.context.applyProxySettings(h.saved());
+      await h.handlers['test-proxy']({}, h.saved());
+      const testProxyOption = h.requests.at(-1).options.proxy;
+      const businessConfig = await h.runRequest({ url: 'http://hongguo-loopback.invalid/api' });
+      await realAxios.get(businessConfig.url, { proxy: businessConfig.proxy, timeout: 3000, maxRedirects: 0 });
+      await realAxios.get('http://hongguo-loopback.invalid/test-route', { proxy: testProxyOption, timeout: 3000, maxRedirects: 0 });
+      const expected = `Basic ${Buffer.from('user@name:p%ss:字').toString('base64')}`;
+      assert.deepEqual(seenHeaders, [expected, expected], 'test and business wire credentials must equal decoded original characters');
+    } finally {
+      await new Promise(resolve => { server.closeAllConnections?.(); server.close(resolve); });
+    }
   });
   await check('a valid custom proxy is applied and saved', async () => {
     const h = load({}, { root });

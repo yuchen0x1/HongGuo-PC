@@ -24,7 +24,8 @@
   "dependencies": {
     "@xmldom/xmldom": "0.8.15",
     "anime4k-webgpu": "1.0.0",
-    "axios": "1.21.1",
+    "axios": "1.23.0",
+    "builder-util-runtime": "9.7.0",
     "electron-updater": "6.8.11"
   },
   "devDependencies": {

@@ -31,8 +31,8 @@ const PROXY_MODES = [
 // 常见代理软件默认端口，方便一键填入
 const PORT_PRESETS = [
   { label: 'Clash / Mihomo', port: 7890 },
-  { label: 'V2rayN', port: 10809 },
-  { label: 'Shadowsocks', port: 1080 },
+  { label: 'Clash Verge', port: 7897 },
+  { label: 'V2rayN (HTTP)', port: 10809 },
   { label: 'Burp / 抓包', port: 8080 },
 ];
 
@@ -753,6 +753,7 @@ function SettingsPage({ active = true, preview = false, appInfo = null }) {
                         </button>
                       ))}
                     </div>
+                    <p className="settings-hint">仅支持 HTTP/HTTPS 代理（含 Clash 混合端口）；SOCKS4/SOCKS5 仅部分浏览器请求可用，接口与下载请改用代理软件的 HTTP 或混合端口。</p>
                   </div>
                 )}
 

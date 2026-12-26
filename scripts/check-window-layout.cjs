@@ -65,6 +65,9 @@ assert.match(playerSource, /hongguo:player-episode-width/, 'player remembers the
 assert.match(playerSource, /PLAYER_VIDEO_MIN_WIDTH/, 'dragging keeps a minimum video width');
 assert.match(playerCss, /--player-episode-width/, 'player grid uses the resizable episode column width');
 assert.match(playerCss, /body\.player-resizing/, 'dragging locks the resize cursor');
+assert.match(playerSource, /onLostPointerCapture=\{endEpisodeResize\}/, 'losing pointer capture ends divider drag');
+assert.match(playerSource, /window\.addEventListener\('blur', stopOnWindowBlur\)/, 'window blur ends divider drag');
+assert.match(playerSource, /window\.removeEventListener\('blur', stopOnWindowBlur\)/, 'blur listener is cleaned up after divider drag');
 console.log('PASS player divider resizes the video area, remembers the width and keeps the video minimum');
 
 // Appearance preferences use the same local profile as the existing theme.

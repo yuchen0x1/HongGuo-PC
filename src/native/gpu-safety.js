@@ -55,9 +55,9 @@ function parseEventXml(xml) {
   const events = [];
   const blocks = String(xml || '').match(/<Event\b[\s\S]*?<\/Event>/g) || [];
   for (const block of blocks) {
-    const provider = /<Provider\b[^>]*\bName='([^']+)'/.exec(block)?.[1] || '';
+    const provider = /<Provider\b[^>]*\bName=(['"])([^'"]+)\1/.exec(block)?.[2] || '';
     const idText = /<EventID\b[^>]*>\s*(\d+)\s*<\/EventID>/.exec(block)?.[1];
-    const timeText = /<TimeCreated\b[^>]*\bSystemTime='([^']+)'/.exec(block)?.[1];
+    const timeText = /<TimeCreated\b[^>]*\bSystemTime=(['"])([^'"]+)\1/.exec(block)?.[2];
     const time = timeText ? Date.parse(timeText) : NaN;
     if (!provider || idText === undefined || !Number.isFinite(time)) continue;
     events.push({ provider, id: Number(idText), time });
