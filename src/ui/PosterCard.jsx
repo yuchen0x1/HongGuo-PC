@@ -5,6 +5,13 @@ import './ui.css';
 // 封面缺失时显示占位而不是伪造图片；标题与元信息始终可见。
 export default function PosterCard({ title, cover = '', meta = '', badge = null, onClick, disabled = false, loading = false, className = '', ...rest }) {
   if (!title) throw new Error('PosterCard 需要 title');
+  let coverUrl = '';
+  if (typeof cover === 'string' && /^https?:\/\//i.test(cover) && !/[<>"'`\\\s]/.test(cover)) {
+    try {
+      const parsed = new URL(cover);
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && parsed.hostname && !parsed.username && !parsed.password) coverUrl = parsed.href;
+    } catch {}
+  }
   const [failedCover, setFailedCover] = React.useState(null);
   React.useEffect(() => { setFailedCover(null); }, [cover]);
   const interactive = typeof onClick === 'function';
@@ -12,8 +19,8 @@ export default function PosterCard({ title, cover = '', meta = '', badge = null,
   const body = (
     <>
       <div className="mc-poster-card__art">
-        {cover && cover !== failedCover
-          ? <img key={cover} className="mc-poster-card__img" src={cover} alt="" loading="lazy" draggable="false"
+        {coverUrl && cover !== failedCover
+          ? <img key={coverUrl} className="mc-poster-card__img" src={coverUrl} alt="" loading="lazy" draggable="false"
               onError={() => setFailedCover(cover)} />
           : <span className="mc-poster-card__placeholder">暂无封面</span>}
         {badge && <span className="mc-poster-card__badge">{badge}</span>}

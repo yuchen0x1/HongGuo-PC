@@ -121,6 +121,18 @@ test('interactive posters forward DOM attributes and disable activation while op
   assert.match(staticPoster, /data-series-id="real-series"/);
 });
 
+test('posters only render valid credential-free HTTP image addresses and keep labels escaped', () => {
+  for (const cover of ['javascript:invalid', 'data:text/plain,invalid', 'file:///local/image.png', '//example.invalid/a.jpg', 'https://user:pass@example.invalid/a.jpg', 'https://example.invalid/<image>.jpg', 'https://example.invalid/quoted"image.jpg', 'https://example.invalid/line\nbreak.jpg', {}, null]) {
+    const markup = renderMarkup('PosterCard', { title: '<title>', meta: '<metadata>', cover });
+    assert.doesNotMatch(markup, /<img/);
+    assert.match(markup, /mc-poster-card__placeholder/);
+    assert.match(markup, /&lt;title&gt;/);
+    assert.match(markup, /&lt;metadata&gt;/);
+  }
+  const markup = renderMarkup('PosterCard', { title: '真实封面', cover: 'https://example.invalid/image%20name.jpg?width=640&height=0' });
+  assert.match(markup, /src="https:\/\/example\.invalid\/image%20name\.jpg\?width=640&amp;height=0"/);
+});
+
 test('search fields forward native input behavior while keeping string change callbacks', () => {
   const renderer = mountComponent('SearchField');
   const values = [];
