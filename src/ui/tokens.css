@@ -1,0 +1,91 @@
+/* ============================================================
+   红果短剧 · Modern Cinema Design Tokens
+   ------------------------------------------------------------
+   权威调色板仍定义在 src/index.css 的 :root / :root[data-theme="dark"]
+   （既有对比度与主题检查依赖其中的十六进制字面量）。
+   本文件是语义层：所有 --mc-* 只引用既有变量，不重复写字面量，
+   因此浅色 / 深色主题自动切换，旧变量不会被删除或改名。
+   新组件只消费 --mc-*；旧页面继续使用原变量，两边指向同一来源。
+   ============================================================ */
+:root {
+  /* --- 表面 --- */
+  --mc-canvas: var(--bg-canvas);            /* 暖灰背景 */
+  --mc-surface: var(--bg-elevated);         /* 白色内容区 */
+  --mc-surface-sunken: var(--bg-inset);     /* 内容区内凹区 */
+  --mc-surface-hover: var(--bg-hover);
+  --mc-sidebar: var(--bg-sidebar);          /* 浅暖灰侧栏 */
+  --mc-input: var(--bg-input);
+
+  /* --- 文字 --- */
+  --mc-text: var(--text-primary);           /* 深炭文字 */
+  --mc-text-secondary: var(--text-secondary);
+  --mc-text-muted: var(--text-tertiary);
+  --mc-text-on-accent: var(--action-text);
+
+  /* --- 品牌强调（珊瑚红） --- */
+  --mc-accent: var(--accent);
+  --mc-accent-hover: var(--accent-hover);
+  --mc-accent-soft: var(--accent-soft);
+  --mc-accent-text: var(--accent-text);
+  --mc-accent-border: var(--accent-border);
+
+  /* --- 状态 --- */
+  --mc-success: var(--success);
+  --mc-success-soft: var(--success-bg);
+  --mc-success-fill: var(--success-fill);
+  --mc-danger: var(--danger);
+  --mc-danger-soft: var(--danger-bg);
+  --mc-danger-fill: var(--danger-fill);
+  --mc-danger-hover: var(--danger-hover);
+  --mc-warning: var(--warning);
+  --mc-info: var(--info);
+  --mc-status-text: var(--status-fill-text);
+
+  /* --- 线条与焦点 --- */
+  --mc-border: var(--border-default);
+  --mc-border-strong: var(--border-strong);
+  --mc-focus-ring: var(--focus-ring);
+  --mc-scrim: var(--scrim);
+
+  /* --- 阴影（沿用现有层级，不新增字面量） --- */
+  --mc-shadow-sm: var(--shadow-sm);
+  --mc-shadow-md: var(--shadow-md);
+  --mc-shadow-card: var(--shadow-card);
+  --mc-shadow-card-hover: var(--shadow-card-hover);
+
+  /* --- 间距（8px 体系，复用既有阶梯） --- */
+  --mc-space-1: var(--space-1);   /* 4px */
+  --mc-space-2: var(--space-2);   /* 8px */
+  --mc-space-3: var(--space-3);   /* 12px */
+  --mc-space-4: var(--space-4);   /* 16px */
+  --mc-space-5: var(--space-5);   /* 20px */
+  --mc-space-6: var(--space-6);   /* 24px */
+  --mc-space-8: var(--space-8);   /* 32px */
+  --mc-space-10: var(--space-10); /* 40px */
+
+  /* --- 圆角（组件 8–16px，胶囊用于标签） --- */
+  --mc-radius-sm: var(--radius);        /* 8px */
+  --mc-radius-md: var(--radius-lg);     /* 12px */
+  --mc-radius-lg: var(--radius-xl);     /* 16px */
+  --mc-radius-pill: var(--radius-pill);
+
+  /* --- 字体与字号 --- */
+  --mc-font-ui: var(--font-ui);
+  --mc-fs-caption: var(--fs-xs);    /* 11px */
+  --mc-fs-label: var(--fs-sm);      /* 12px */
+  --mc-fs-body: var(--fs-base);     /* 13px */
+  --mc-fs-lead: var(--fs-md);       /* 14px */
+  --mc-fs-section: var(--fs-section); /* 17px */
+  --mc-fs-title: var(--fs-xl);      /* 20px */
+  --mc-fs-hero: var(--fs-hero);     /* 28px */
+
+  /* --- 动效（150–220ms，克制） --- */
+  --mc-dur-fast: 150ms;
+  --mc-dur-base: 200ms;
+  --mc-dur-slow: 220ms;
+  --mc-ease: var(--ease-out);
+
+  /* --- 固定比例 --- */
+  --mc-poster-ratio: 3 / 4;
+  --mc-control-h: var(--control-h);
+}

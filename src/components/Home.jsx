@@ -3,6 +3,7 @@ import { Download, Film, Play, RefreshCw, Search } from './icons';
 import { readLocalLibrary, subscribeLocalLibrary } from '../localLibrary';
 import { feedCacheKey, readFeedCache, writeFeedCache } from './feedCache.mjs';
 import { playRecommendedDrama, waitForRequest } from './randomDramaModel.mjs';
+import { PageHeader, SectionHeader, PosterCard, Badge, Button, EmptyState, Skeleton, ProgressBar, Chip } from '../ui/index.js';
 import './Home.css';
 
 const HOME_FEED_KEY = feedCacheKey('home', 'hongguo', 'hot-drama', 'app');
@@ -28,10 +29,6 @@ function taskProgress(task) {
   return received >= 0 && total > 0 ? Math.max(0, Math.min(100, (received / total) * 100)) : 0;
 }
 
-function EmptyLine({ children }) {
-  return <p className="home-empty-line">{children}</p>;
-}
-
 export default function Home({ active = true, onNavigate }) {
   const [history, setHistory] = useState({ items: [], loading: true, error: '' });
   const [downloads, setDownloads] = useState({ tasks: [], status: null, loading: true, error: '' });
@@ -41,6 +38,7 @@ export default function Home({ active = true, onNavigate }) {
   const [playError, setPlayError] = useState('');
   const hotRequest = useRef(0);
   const openRequest = useRef(0);
+  const openAbortRef = useRef(null);
   const historyRequest = useRef(0);
   const downloadsRequest = useRef(0);
   const mountedRef = useRef(true);
@@ -52,12 +50,16 @@ export default function Home({ active = true, onNavigate }) {
     return () => {
       mountedRef.current = false;
       openRequest.current++;
+      openAbortRef.current?.abort();
+      openAbortRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     if (active) return;
     openRequest.current++;
+    openAbortRef.current?.abort();
+    openAbortRef.current = null;
     setOpening('');
     setPlayError('');
   }, [active]);
@@ -229,133 +231,135 @@ export default function Home({ active = true, onNavigate }) {
   };
 
   const openHot = async (item) => {
-    if (!activeRef.current || !item || opening) return;
+    if (!activeRef.current || !item || opening || openAbortRef.current) return;
+    const controller = new AbortController();
+    openAbortRef.current = controller;
     const request = ++openRequest.current;
     setOpening(String(item.series_id));
     setPlayError('');
     try {
-      await playRecommendedDrama(window.electronAPI, item);
+      await playRecommendedDrama(window.electronAPI, item, { signal: controller.signal });
       if (request === openRequest.current && mountedRef.current && activeRef.current) onNavigate?.('player');
     } catch (error) {
       if (request === openRequest.current && mountedRef.current && activeRef.current) setPlayError(error.message || '打开剧集失败，请重试');
     } finally {
+      if (openAbortRef.current === controller) openAbortRef.current = null;
       if (request === openRequest.current && mountedRef.current && activeRef.current) setOpening('');
     }
   };
 
   return <section className="home-container" aria-labelledby="home-title">
-    <header className="home-header">
-      <div>
-        <p className="home-eyebrow">RED CINEMA</p>
-        <h1 id="home-title">接着看，也发现下一部</h1>
-        <p>继续上次的进度，查看下载，再从热播榜挑一部新故事。</p>
-      </div>
-      <div className="home-header-actions">
-        <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('download')}><Search size={15} />搜索与下载</button>
-        <button type="button" className="btn btn-outline" onClick={() => onNavigate?.('browse')}><Film size={15} />发现短剧</button>
-      </div>
-    </header>
+    <p className="home-eyebrow">RED CINEMA</p>
+    <PageHeader
+      className="home-header"
+      titleId="home-title"
+      title="接着看，也发现下一部"
+      description="继续上次的进度，查看下载，再从热播榜挑一部新故事。"
+      actions={<div className="home-header-actions">
+        <Button variant="primary" icon={<Search size={15} />} onClick={() => onNavigate?.('download')}>搜索与下载</Button>
+        <Button icon={<Film size={15} />} onClick={() => onNavigate?.('browse')}>发现短剧</Button>
+      </div>}
+    />
 
     {playError && <div className="alert alert-error home-play-error" role="alert">{playError}</div>}
 
     <div className="home-primary-grid">
       <section className="home-panel home-continue" aria-labelledby="home-continue-title">
-        <div className="home-panel-head">
-          <div><h2 id="home-continue-title">继续观看</h2><p>从上次停下的位置接着看。</p></div>
-          <button type="button" className="home-text-action" onClick={() => onNavigate?.('history')}>全部记录</button>
-        </div>
-        {history.loading && !continueRows.length ? <div className="home-loading" role="status"><RefreshCw size={18} className="spin" />正在读取观看记录…</div>
-          : history.error && !continueRows.length ? <div className="home-inline-state" role="alert"><span>{history.error}</span><button type="button" className="btn btn-outline btn-sm" onClick={loadHistory}>重试</button></div>
+        <SectionHeader className="home-panel-head" titleId="home-continue-title" title="继续观看" description="从上次停下的位置接着看。"
+          action={<Button variant="ghost" size="sm" className="home-text-action" onClick={() => onNavigate?.('history')}>全部记录</Button>} />
+        {history.loading && !continueRows.length ? <div role="status"><div className="home-loading"><RefreshCw size={18} className="spin" />正在读取观看记录…</div><div className="home-continue-list"><Skeleton variant="block" /><Skeleton variant="block" /></div></div>
+          : history.error && !continueRows.length ? <div className="home-inline-state" role="alert"><span>{history.error}</span><Button size="sm" onClick={loadHistory}>重试</Button></div>
             : continueRows.length ? <div className="home-continue-list">
               {continueRows.map(row => {
                 const percent = Math.min(100, Math.max(0, ((Math.max(1, row.vid_index) - 1) / Math.max(1, row.total || 1)) * 100));
-                return <button type="button" className="home-continue-card" key={row.series_id}
-                  disabled={!!opening} onClick={() => openHistory(row)}>
-                  <span className="home-cover">{row.cover ? <img src={row.cover} alt="" loading="lazy" /> : <Film size={24} />}</span>
-                  <span className="home-continue-copy">
-                    <strong>{row.series_title}</strong>
-                    <small>看到第 {row.vid_index || 1} 集 / 共 {row.total || '?'} 集 · {formatDuration(row.currentTime)}</small>
-                    <span className="home-progress-track" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>
-                    <span className="home-continue-cta"><Play size={13} />{opening === String(row.series_id) ? '正在打开…' : '继续观看'}</span>
-                  </span>
-                </button>;
+                return <div className="home-continue-item" key={row.series_id}>
+                  <button type="button" className="home-continue-card"
+                    disabled={!!opening} aria-busy={opening === String(row.series_id) ? 'true' : undefined} onClick={() => openHistory(row)}>
+                    <span className="home-cover">{row.cover ? <img src={row.cover} alt="" loading="lazy" /> : <Film size={24} />}</span>
+                    <span className="home-continue-copy">
+                      <strong>{row.series_title}</strong>
+                      <small>看到第 {row.vid_index || 1} 集 / 共 {row.total || '?'} 集 · {formatDuration(row.currentTime)}</small>
+                      <span className="home-continue-cta"><Play size={13} />{opening === String(row.series_id) ? '正在打开…' : '继续观看'}</span>
+                    </span>
+                  </button>
+                  <ProgressBar className="home-continue-progress" value={percent} label={`${row.series_title}观看进度`} />
+                  <Button variant="ghost" size="sm" className="home-continue-detail" onClick={() => onNavigate?.('detail', { seriesId: row.series_id })}>剧集详情</Button>
+                </div>;
               })}
-            </div> : <div className="home-empty"><Film size={26} /><p>还没有观看记录</p><button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate?.('browse')}>去发现短剧</button></div>}
+            </div> : <EmptyState className="home-empty" title="还没有观看记录" action={<Button size="sm" onClick={() => onNavigate?.('browse')}>去发现短剧</Button>} />}
         {history.error && continueRows.length > 0 && <p className="home-inline-note">记录刷新失败，仍显示上次读取的内容。</p>}
       </section>
 
       <div className="home-side-stack">
         <section className="home-panel home-download-card" aria-labelledby="home-download-title">
-          <div className="home-panel-head">
-            <div><h2 id="home-download-title">下载任务</h2><p>{downloads.status?.downloading ? `正在下载 ${downloads.status.downloading} 项` : '队列空闲'}</p></div>
-            <button type="button" className="home-text-action" onClick={() => onNavigate?.('manager')}>下载管理</button>
-          </div>
-          {downloads.loading && !activeTasks.length ? <div className="home-loading" role="status"><RefreshCw size={18} className="spin" />正在读取队列…</div>
-            : downloads.error && !activeTasks.length ? <div className="home-inline-state" role="alert"><span>{downloads.error}</span><button type="button" className="btn btn-outline btn-sm" onClick={loadDownloads}>重试</button></div>
+          <SectionHeader className="home-panel-head" titleId="home-download-title" title="下载任务"
+            description={downloads.status?.downloading ? `正在下载 ${downloads.status.downloading} 项` : '队列空闲'}
+            action={<Button variant="ghost" size="sm" className="home-text-action" onClick={() => onNavigate?.('manager')}>下载管理</Button>} />
+          {downloads.loading && !activeTasks.length ? <div role="status"><div className="home-loading"><RefreshCw size={18} className="spin" />正在读取队列…</div><Skeleton variant="block" /></div>
+            : downloads.error && !activeTasks.length ? <div className="home-inline-state" role="alert"><span>{downloads.error}</span><Button size="sm" onClick={loadDownloads}>重试</Button></div>
               : activeTasks.length ? <div className="home-task-list">
                 {activeTasks.map(task => {
                   const percent = taskProgress(task);
                   const failed = task.status === 'failed';
-                  return <button type="button" className={`home-task ${failed ? 'is-failed' : ''}`} key={task.id}
-                    onClick={() => onNavigate?.('manager')}>
-                    <span className="home-task-icon"><Download size={16} /></span>
-                    <span className="home-task-copy">
-                      <strong>{task.title || task.filename || '下载任务'}</strong>
-                      <small>{failed ? (task.error || '下载失败') : task.status === 'pending' ? '等待开始' : `${Math.round(percent)}% · ${formatBytes(task.receivedBytes)}`}</small>
-                      <span className="home-progress-track"><i style={{ width: `${percent}%` }} /></span>
-                    </span>
-                  </button>;
+                  return <div className="home-task-item" key={task.id}>
+                    <button type="button" className={`home-task ${failed ? 'is-failed' : ''}`} onClick={() => onNavigate?.('manager')}>
+                      <span className="home-task-icon"><Download size={16} /></span>
+                      <span className="home-task-copy">
+                        <strong>{task.title || task.filename || '下载任务'}</strong>
+                        <small>{failed ? (task.error || '下载失败') : task.status === 'pending' ? '等待开始' : `${Math.round(percent)}% · ${formatBytes(task.receivedBytes)}`}</small>
+                      </span>
+                    </button>
+                    <ProgressBar className="home-task-progress" value={percent} label={`${task.title || task.filename || '下载任务'}下载进度`} />
+                  </div>;
                 })}
-              </div> : <div className="home-empty compact"><Download size={24} /><p>暂无下载任务</p><button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate?.('download')}>搜索并下载</button></div>}
+              </div> : <EmptyState className="home-empty compact" title="暂无下载任务" action={<Button size="sm" onClick={() => onNavigate?.('download')}>搜索并下载</Button>} />}
         </section>
 
         <section className="home-panel home-update-card" aria-labelledby="home-update-title">
-          <div className="home-panel-head">
-            <div><h2 id="home-update-title">收藏与更新</h2><p>本机收藏与待追提醒</p></div>
-            <button type="button" className="home-text-action" onClick={() => onNavigate?.('calendar')}>查看全部</button>
-          </div>
+          <SectionHeader className="home-panel-head" titleId="home-update-title" title="收藏与更新" description="本机收藏与待追提醒"
+            action={<Button variant="ghost" size="sm" className="home-text-action" onClick={() => onNavigate?.('calendar')}>查看全部</Button>} />
           <div className="home-mini-stats">
             <button type="button" onClick={() => onNavigate?.('calendar')}><b>{favoriteItems.count}</b><span>本机收藏</span></button>
             <button type="button" onClick={() => onNavigate?.('history')}><b>{updateRows.length}</b><span>有更新</span></button>
           </div>
           {updateRows.length > 0 ? <div className="home-update-list">
             {updateRows.slice(0, 3).map(row => <button type="button" key={row.series_id} onClick={() => onNavigate?.('history')}>
-              <span>{row.series_title}</span><small>{row.unreadEpisodes > 0 ? `新增 ${row.unreadEpisodes} 集` : '有待查看更新'}</small>
+              <span className="home-update-title">{row.series_title}</span><Badge tone="accent">{row.unreadEpisodes > 0 ? `新增 ${row.unreadEpisodes} 集` : '有待查看更新'}</Badge>
             </button>)}
           </div> : favoriteItems.recent.length > 0 ? <div className="home-update-list">
             {favoriteItems.recent.map(item => <button type="button" key={item.id} onClick={() => onNavigate?.('calendar')}>
-              <span>{item.title}</span><small>本机收藏</small>
+              <span className="home-update-title">{item.title}</span><Chip className="home-update-chip">本机收藏</Chip>
             </button>)}
           </div> : library.error ? <p className="home-inline-note">{library.error}</p>
-            : <EmptyLine>收藏一部短剧后，这里会显示更新线索。</EmptyLine>}
+            : <EmptyState className="home-library-empty" title="还没有本机收藏" description="收藏一部短剧后，这里会显示更新线索。" />}
         </section>
       </div>
     </div>
 
     <section className="home-hot" aria-labelledby="home-hot-title">
-      <div className="home-panel-head">
-        <div><h2 id="home-hot-title">热播精选</h2><p>红果 App 热播榜，挑选下一部值得开始的故事。</p></div>
-        <div className="home-hot-actions">
-          <button type="button" className="btn btn-outline btn-sm" disabled={hot.loading} onClick={() => loadHot(true)}><RefreshCw size={14} className={hot.loading ? 'spin' : ''} />刷新</button>
-          <button type="button" className="home-text-action" onClick={() => onNavigate?.('browse')}>浏览全部</button>
-        </div>
-      </div>
-      {hot.loading && !hot.items.length ? <div className="home-hot-grid" aria-hidden="true">
-        {Array.from({ length: 6 }, (_, index) => <div className="home-hot-skeleton" key={index}><i /><span /><small /></div>)}
-      </div> : hot.items.length ? <div className="home-hot-grid">
-        {hot.items.slice(0, 6).map((item, index) => <button type="button" className="home-hot-card" key={item.series_id}
-          disabled={!!opening} onClick={() => openHot(item)}>
-          <span className="home-hot-cover">
-            {item.cover ? <img src={item.cover} alt="" loading="lazy" /> : <Film size={24} />}
-            <em>第 {item.rank || index + 1} 名</em>
-            <span className="home-hot-play"><Play size={16} />{opening === String(item.series_id) ? '正在打开…' : '播放'}</span>
-          </span>
-          <strong>{item.series_title}</strong>
-          <small>{[item.episode_count > 0 && `${item.episode_count} 集`, item.heat].filter(Boolean).join(' · ') || '热播推荐'}</small>
-        </button>)}
+      <SectionHeader className="home-panel-head" titleId="home-hot-title" title="热播精选" description="红果 App 热播榜，挑选下一部值得开始的故事。"
+        action={<div className="home-hot-actions">
+          <Button size="sm" loading={hot.loading} icon={<RefreshCw size={14} />} onClick={() => loadHot(true)}>刷新</Button>
+          <Button variant="ghost" size="sm" className="home-text-action" onClick={() => onNavigate?.('browse')}>浏览全部</Button>
+        </div>} />
+      {hot.loading && !hot.items.length ? <div role="status" aria-label="正在加载热播榜"><div className="home-hot-grid" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, index) => <div className="home-hot-skeleton" key={index}><Skeleton variant="poster" /><Skeleton variant="text" width="82%" /><Skeleton variant="text" width="54%" height={8} /></div>)}
+      </div></div> : hot.items.length ? <div className="home-hot-grid">
+        {hot.items.slice(0, 6).map((item, index) => <article className="home-hot-item" key={item.series_id}>
+          <div className="home-hot-media">
+            <PosterCard className="home-hot-poster" title={item.series_title} cover={item.cover}
+              meta={[item.episode_count > 0 && `${item.episode_count} 集`, item.heat].filter(Boolean).join(' · ') || '热播推荐'}
+              badge={<Badge tone="accent">第 {item.rank || index + 1} 名</Badge>} loading={opening === String(item.series_id)} />
+            <button type="button" className="home-hot-card" disabled={!!opening} aria-busy={opening === String(item.series_id) ? 'true' : undefined}
+              aria-label={`播放《${item.series_title}》`} onClick={() => openHot(item)}>
+              <span className="home-hot-play"><Play size={16} />{opening === String(item.series_id) ? '正在打开…' : '播放'}</span>
+            </button>
+          </div>
+          <Button variant="ghost" size="sm" className="home-hot-detail" onClick={() => onNavigate?.('detail', { seriesId: item.series_id })}>剧集详情</Button>
+        </article>)}
       </div> : <div className="home-inline-state" role="alert">
         <span>{hot.error || '热播榜暂时没有内容'}</span>
-        <button type="button" className="btn btn-outline btn-sm" onClick={() => loadHot(true)}>重试</button>
+        <Button size="sm" onClick={() => loadHot(true)}>重试</Button>
       </div>}
       {hot.error && hot.items.length > 0 && <p className="home-inline-note">刷新失败，仍显示上次加载的热播榜单。</p>}
     </section>

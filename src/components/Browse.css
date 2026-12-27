@@ -39,6 +39,36 @@
 .browse-update-error span { min-width: 0; overflow-wrap: anywhere; }
 .browse-update-error .btn { flex-shrink: 0; }
 
+.browse-title .mc-page-header { margin: 0; min-width: 0; }
+.browse-title .mc-page-header__title { font-size: var(--mc-fs-title); overflow-wrap: anywhere; }
+.browse-title .mc-page-header__desc { margin-top: var(--mc-space-1); }
+.browse-title .browse-stat { flex-shrink: 0; padding: 0; background: transparent; }
+.browse-container .browse-cats { gap: var(--mc-space-2); align-items: center; padding-bottom: var(--mc-space-1); }
+.browse-container .browse-nav-label { padding-top: 0; }
+.browse-container .browse-cat.mc-chip { padding: var(--mc-space-2) var(--mc-space-3); border: 1px solid var(--mc-border); border-radius: var(--mc-radius-pill); background-color: var(--mc-surface); text-shadow: none; }
+.browse-container .browse-cat.mc-chip.is-selected { border-color: var(--mc-accent-border); background-color: var(--mc-accent-soft); color: var(--mc-accent-text); }
+.browse-container .genre-chip.mc-chip { border-radius: var(--mc-radius-pill); }
+.browse-container .mc-btn { box-shadow: none; }
+.browse-container .mc-btn:focus-visible, .browse-container .mc-chip:focus-visible { outline: 2px solid var(--mc-focus-ring); outline-offset: 2px; }
+.browse-container .mc-btn:disabled { opacity: .45; cursor: not-allowed; }
+.browse-container .pager-item.mc-btn { min-width: 32px; min-height: 32px; padding: 0 var(--mc-space-2); }
+.browse-container .pager-item[aria-current="page"] { border-color: var(--mc-accent-border); background-color: var(--mc-accent-soft); color: var(--mc-accent-text); }
+.browse-container .browse-cover { aspect-ratio: var(--mc-poster-ratio); }
+.browse-poster { position: absolute; inset: 0; height: 100%; gap: 0; }
+.browse-poster .mc-poster-card__art { width: 100%; height: 100%; aspect-ratio: auto; border-radius: inherit; }
+.browse-poster .mc-poster-card__title, .browse-poster .mc-poster-card__meta { display: none; }
+.browse-container .browse-ep-badge { background: transparent !important; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
+.browse-container .browse-rank-badge, .browse-container .browse-dl-badge { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
+.browse-container .browse-rank-badge .mc-badge, .browse-container .browse-ep-badge .mc-badge { background-color: var(--mc-surface); color: var(--mc-text); border-color: var(--mc-border); }
+.browse-card-tags .browse-tag + .browse-tag::before { content: none; }
+.browse-card-tags .mc-chip { padding: 2px var(--mc-space-2); font-size: var(--mc-fs-caption); }
+.browse-container .browse-shared-skeleton > .mc-skeleton { max-width: 100%; margin-top: var(--mc-space-2); height: 10px; }
+.browse-container .browse-shared-skeleton > .mc-skeleton--poster { width: 100%; height: auto; margin: 0; aspect-ratio: var(--mc-poster-ratio); }
+.browse-container .browse-error-state, .browse-container .browse-empty-state, .browse-container .browse-filter-empty { display: flex; flex-direction: column; align-items: center; gap: var(--mc-space-3); padding: var(--mc-space-6) var(--mc-space-4); text-align: center; }
+.browse-container .browse-error-state .mc-empty, .browse-container .browse-empty-state .mc-empty, .browse-container .browse-filter-empty .mc-empty { padding: 0; }
+.browse-container .browse-drawer-foot { flex-wrap: wrap; }
+.browse-container .browse-drawer-meta, .browse-container .browse-drawer-foot > .mc-btn { min-width: 0; }
+
 /* ============ 海报网格：2:3 影视卡片 ============ */
 .browse-grid, .poster-skeletons {
   display: grid;

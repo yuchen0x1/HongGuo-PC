@@ -10,6 +10,12 @@
 .card-header-title svg { color: var(--text-secondary); }
 .input-group { display: flex; gap: 10px; align-items: center; }
 .input-group .btn { min-height: 40px; padding-left: 20px; padding-right: 20px; }
+.search-panel .search-panel-input-row { gap: var(--mc-space-2); }
+.search-panel .search-panel-input-control { flex: 1 1 240px; max-width: 100%; min-width: 0; }
+.search-panel .search-panel-input-control .mc-search__input { padding-inline: var(--mc-space-3); min-width: 0; min-height: var(--mc-control-h); }
+.search-panel .search-panel-input-control .mc-search__input:focus { border-color: var(--mc-accent); outline: none; box-shadow: 0 0 0 3px var(--mc-accent-soft); }
+.search-panel .search-panel-input-row > .mc-btn { flex-shrink: 0; min-height: var(--mc-control-h); }
+.download-source-pane .search-panel .search-panel-input-control { flex-basis: 100%; }
 .series-header { display: flex; flex-wrap: wrap; gap: 22px; justify-content: space-between; align-items: center; padding-bottom: 24px; margin-bottom: 22px; border-bottom: 1px solid var(--border); }
 .series-info { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .series-cover, .series-cover-placeholder { width: 66px; height: 88px; border-radius: 8px; object-fit: cover; background: var(--bg-inset); flex-shrink: 0; }

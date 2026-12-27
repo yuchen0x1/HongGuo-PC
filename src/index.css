@@ -7,21 +7,21 @@
   color-scheme: light;
   /* --- 海报 --- */
   --poster-width: 168px; --poster-scale: 1;
-  /* --- 中性色阶（浅色主题：冷调纸感，作为可选项保留） --- */
-  --bg: #f7f5f2; --sidebar-bg: #efede9; --sidebar-hover: #e7e4df;
-  --primary: #b8203a; --primary-hover: #991a30; --accent: #b8203a; --accent-hover: #991a30; --accent-soft: #f8e6e9;
-  --text: #1f2320; --text-primary: #1f2320; --text-sub: #5b625d; --text-secondary: #5b625d; --text-tertiary: #626963; --text-muted: #626963;
-  --action-bg: #b8203a; --action-hover-bg: #991a30; --action-text: #ffffff; --control-border: #7c827d;
-  --card-bg: #fff; --bg-canvas: #f7f5f2; --bg-subtle: #fff; --bg-inset: #f0eeea; --bg-elevated: #fff; --bg-sidebar: #efede9;
-  --bg-primary: var(--bg-canvas); --bg-secondary: var(--bg-subtle); --bg-card: var(--bg-elevated); --bg-tertiary: var(--bg-inset); --bg-hover: #e9e6e1; --bg-input: #fff;
-  --border: #dedbd5; --border-default: #dedbd5; --border-muted: #ebe8e3; --border-strong: #c4c0b8; --border-color: var(--border-default);
-  --success: #1f7a56; --danger: #bf293d; --warning: #885d0c; --info: #17569d;
-  --accent-text: #ad1c35; --accent-border: #e7b5bf; --sidebar-active: #f3e3e5;
-  --danger-bg: #fde8eb; --danger-border: #f2b7c0; --danger-fill: #cc2f43; --danger-hover: #b02638;
-  --success-bg: #e3f3ec; --success-border: #bcdccc; --success-fill: #1f7a56;
+  /* --- 中性色阶（浅色主题：Modern Cinema 暖灰底 / 白色内容区 / 深炭文字） --- */
+  --bg: #faf9f7; --sidebar-bg: #f0eeeb; --sidebar-hover: #e7e4df;
+  --primary: #c8383d; --primary-hover: #ae2b31; --accent: #c8383d; --accent-hover: #ae2b31; --accent-soft: #fae9e7;
+  --text: #252523; --text-primary: #252523; --text-sub: #686661; --text-secondary: #686661; --text-tertiary: #726e68; --text-muted: #726e68;
+  --action-bg: #c8383d; --action-hover-bg: #ae2b31; --action-text: #ffffff; --control-border: #7c827d;
+  --card-bg: #ffffff; --bg-canvas: #faf9f7; --bg-subtle: #ffffff; --bg-inset: #f1efec; --bg-elevated: #ffffff; --bg-sidebar: #f0eeeb;
+  --bg-primary: var(--bg-canvas); --bg-secondary: var(--bg-subtle); --bg-card: var(--bg-elevated); --bg-tertiary: var(--bg-inset); --bg-hover: #eae7e2; --bg-input: #ffffff;
+  --border: #e4e1dc; --border-default: #e4e1dc; --border-muted: #eceae5; --border-strong: #c8c4bd; --border-color: var(--border-default);
+  --success: #33745c; --danger: #ba3438; --warning: #8a5a00; --info: #17569d;
+  --accent-text: #a82a30; --accent-border: #e9b9b8; --sidebar-active: #f6e4e3;
+  --danger-bg: #fbe9ea; --danger-border: #f0bfc2; --danger-fill: #c53249; --danger-hover: #a92339;
+  --success-bg: #e6f2ec; --success-border: #bcdccc; --success-fill: #33745c;
   --status-fill-text: #ffffff;
   --toast-neutral-bg: #23262e; --toast-neutral-border: var(--toast-neutral-bg); --toast-neutral-text: var(--status-fill-text);
-  --focus-ring: #a92339; --focus-soft: #c52e4530; --selection: #f6ccd3;
+  --focus-ring: #a92339; --focus-soft: #c8383d30; --selection: #f6d5d6;
   --scrim: #10131c40; --scrim-strong: #10131c66; --skeleton: #e8eaf0; --scroll-thumb: #c3c8d4;
   /* --- 科技辅助色（浅色下压暗） --- */
   --tech-blue: #0f9fc0; --tech-violet: #6b46d9; --tech-blue-soft: #e0f6fb; --tech-violet-soft: #ede8fc;
@@ -39,7 +39,7 @@
   --shadow-lg: 0 24px 64px #10131c2e;
   --shadow-card: 0 1px 2px #10131c0d, 0 5px 14px #10131c12;
   --shadow-card-hover: 0 2px 6px #10131c14, 0 14px 34px #10131c1f;
-  --glow-primary: 0 0 0 1px #c52e4533, 0 4px 18px #c52e4520;
+  --glow-primary: 0 0 0 1px #c8383d33, 0 4px 18px #c8383d20;
   /* --- 玻璃拟态 --- */
   --glass-bg: #ffffffd9; --glass-border: #ffffff99; --glass-blur: 14px;
   /* 玻璃质感层（浅色）：半透明面 + 上缘高光 + 柔光阴影 + 背景饱和度补偿 */

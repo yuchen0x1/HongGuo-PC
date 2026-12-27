@@ -9,6 +9,7 @@ import SeasonSwitcher from './SeasonSwitcher';
 import { rememberCatalogTitles } from '../searchHistory';
 import { readLocalLibrary, saveLocalSeries, subscribeLocalLibrary } from '../localLibrary';
 import { waitForRequest } from './randomDramaModel.mjs';
+import { PageHeader, PosterCard, Badge, Chip, EmptyState, Skeleton } from '../ui/index.js';
 
 const PAGE_CACHE_TTL_MS = 60_000;
 const LIST_TIMEOUT_MS = 25_000;
@@ -549,18 +550,18 @@ function Browse({ onNavigate, active = true }) {
     <div className="browse-container">
       <div className="browse-header">
         <div className="browse-title">
-          <div><h2>发现短剧</h2><p className="page-description">挑一部喜欢的，让故事继续。</p></div>
-          {meta.total > 0 && <span className="browse-stat">共 {meta.total} 部</span>}
+          <PageHeader title="发现短剧" description="挑一部喜欢的，让故事继续。" />
+          {meta.total > 0 && <span className="browse-stat"><Badge>共 {meta.total} 部</Badge></span>}
         </div>
         <div className="browse-header-right">
           <label className="source-control">来源<select className="input-field" aria-label="短剧来源" value={source} onChange={(e) => switchSource(e.target.value)}>{mediaSources.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}</select></label>
-          <button className="btn btn-primary" onClick={() => onNavigate('download')}><Search size={15} />搜索短剧</button>
-          <button className="btn btn-outline" disabled={loading || sourcesLoading || meta.cursorExpired || page !== displayedPage || !hasNextBatch} onClick={() => gotoPage(displayedPage + 1)}><RefreshCw size={15} />换一批</button>
-          <button className="btn btn-outline" disabled={loading || sourcesLoading} onClick={refreshList}><RefreshCw size={15} />刷新片单</button>
+          <button className="btn btn-primary mc-btn mc-btn--primary" onClick={() => onNavigate('download')}><Search size={15} />搜索短剧</button>
+          <button className="btn btn-outline mc-btn mc-btn--secondary" disabled={loading || sourcesLoading || meta.cursorExpired || page !== displayedPage || !hasNextBatch} onClick={() => gotoPage(displayedPage + 1)}><RefreshCw size={15} />换一批</button>
+          <button className="btn btn-outline mc-btn mc-btn--secondary" disabled={loading || sourcesLoading} onClick={refreshList}><RefreshCw size={15} />刷新片单</button>
           <details className="browse-filter-menu">
-            <summary className="btn btn-outline">
+            <summary className="btn btn-outline mc-btn mc-btn--secondary">
               <FilterIcon size={15} />筛选
-              {(source === 'hongguo' && catalogChannel === 'web' || completion !== 'all') && <span className="browse-filter-count">已启用</span>}
+              {(source === 'hongguo' && catalogChannel === 'web' || completion !== 'all') && <Badge tone="accent" className="browse-filter-count">已启用</Badge>}
             </summary>
             <div className="browse-filter-popover">
               {source === 'hongguo' && <label className="source-control">目录线路<select className="input-field" aria-label="红果目录线路" value={catalogChannel} onChange={(e) => switchCatalogChannel(e.target.value)}><option value="app">App（快速 · 部分片单）</option><option value="web">官网（完整目录）</option></select></label>}
@@ -574,7 +575,7 @@ function Browse({ onNavigate, active = true }) {
                 <span id="browse-completion-hint">仅筛选当前页</span>
                 {completion !== 'all' && <span role="status">本页 {visibleResults.length} / {results.length} 部</span>}
               </div>
-              {source === 'hongguo' && catalogChannel === 'web' && sourceUrl && <button className="btn btn-outline btn-sm" onClick={showBrowser}>
+              {source === 'hongguo' && catalogChannel === 'web' && sourceUrl && <button className="btn btn-outline btn-sm mc-btn mc-btn--secondary mc-btn--sm" onClick={showBrowser}>
                 <ExternalLink size={15} />打开来源页面
               </button>}
               {source === 'hongguo' && catalogChannel === 'app' && <p className="browse-filter-note">App 快速线路只显示部分片单，完整目录可切换到“官网”。</p>}
@@ -594,7 +595,7 @@ function Browse({ onNavigate, active = true }) {
         {group.map((c) => (
           <button
             key={c.slug}
-            className={`browse-cat ${category === c.slug ? 'active' : ''}`}
+            className={`browse-cat mc-chip ${category === c.slug ? 'active is-selected' : ''}`}
             aria-pressed={category === c.slug}
             onClick={() => switchCategory(c.slug)}
           >
@@ -610,9 +611,10 @@ function Browse({ onNavigate, active = true }) {
 
       {/* 题材 chips */}
       {meta.genres.length > 0 && (
-        <div className="browse-genres">
+        <div className="browse-genres" role="group" aria-label="题材筛选">
           <button
-            className={`genre-chip ${genre === '' ? 'active' : ''}`}
+            className={`genre-chip mc-chip ${genre === '' ? 'active is-selected' : ''}`}
+            aria-pressed={genre === ''}
             onClick={() => switchGenre('')}
           >
             {source === 'xifan' ? '默认分类' : '全部'}
@@ -620,7 +622,8 @@ function Browse({ onNavigate, active = true }) {
           {meta.genres.map((g) => (
             <button
               key={g.slug}
-              className={`genre-chip ${genre === g.slug ? 'active' : ''}`}
+              className={`genre-chip mc-chip ${genre === g.slug ? 'active is-selected' : ''}`}
+              aria-pressed={genre === g.slug}
               onClick={() => switchGenre(g.slug)}
             >
               {g.label}
@@ -629,17 +632,18 @@ function Browse({ onNavigate, active = true }) {
         </div>
       )}
 
-      {!loading && !error && results.length > 0 && visibleResults.length === 0 && <div className="browse-filter-empty" role="status"><p>本页没有明确标记为{completion === 'completed' ? '已完结' : '更新中'}的剧集。</p><button className="btn btn-outline" onClick={() => setCompletion('all')}>显示本页全部</button></div>}
+      {!loading && !error && results.length > 0 && visibleResults.length === 0 && <div className="browse-filter-empty" role="status"><EmptyState title="本页暂无匹配剧集" /><p>本页没有明确标记为{completion === 'completed' ? '已完结' : '更新中'}的剧集。</p><button className="btn btn-outline mc-btn mc-btn--secondary" onClick={() => setCompletion('all')}>显示本页全部</button></div>}
 
       {error && results.length > 0 && <div className="alert alert-error browse-update-error" role="alert">
-        <span>{error}</span><button className="btn btn-outline btn-sm" disabled={loading || sourcesLoading} onClick={retryList}>重试</button>
+        <span>{error}</span><button className="btn btn-outline btn-sm mc-btn mc-btn--secondary mc-btn--sm" disabled={loading || sourcesLoading} onClick={retryList}>重试</button>
       </div>}
-      {error && results.length === 0 && <div className="browse-error-state" role={unsupported ? 'status' : 'alert'}><Film size={36} /><h3>{unsupported ? '这里是图文漫画' : '暂时没能加载剧集'}</h3><p>{error}</p><div className="search-empty-actions">{unsupported ? <button className="btn btn-primary" onClick={() => switchCategory('comic-drama')}>查看漫剧</button> : <button className="btn btn-primary" onClick={retryList}><RefreshCw size={15} />重新加载</button>}<button className="btn btn-outline" onClick={() => onNavigate('download')}>按剧名搜索</button></div></div>}
+      {error && results.length === 0 && <div className="browse-error-state" role={unsupported ? 'status' : 'alert'}><EmptyState title={unsupported ? '这里是图文漫画' : '暂时没能加载剧集'} /><p>{error}</p><div className="search-empty-actions">{unsupported ? <button className="btn btn-primary mc-btn mc-btn--primary" onClick={() => switchCategory('comic-drama')}>查看漫剧</button> : <button className="btn btn-primary mc-btn mc-btn--primary" onClick={retryList}><RefreshCw size={15} />重新加载</button>}<button className="btn btn-outline mc-btn mc-btn--secondary" onClick={() => onNavigate('download')}>按剧名搜索</button></div></div>}
+      {!loading && !error && results.length === 0 && <div className="browse-empty-state"><EmptyState title="当前分类暂无剧集" description="来源接口暂未返回片单，可以刷新或按剧名搜索。" /><div className="search-empty-actions"><button className="btn btn-outline mc-btn mc-btn--secondary" onClick={retryList}>重新加载</button><button className="btn btn-primary mc-btn mc-btn--primary" onClick={() => onNavigate('download')}>按剧名搜索</button></div></div>}
 
-      {loading && results.length > 0 && <div className="browse-loading" role="status"><RefreshCw size={18} className="spin" /><span>正在更新片单，仍可浏览上次结果…</span><button className="btn btn-outline btn-sm" onClick={cancelList}>取消加载</button></div>}
+      {loading && results.length > 0 && <div className="browse-loading" role="status"><RefreshCw size={18} className="spin" /><span>正在更新片单，仍可浏览上次结果…</span><button className="btn btn-outline btn-sm mc-btn mc-btn--secondary mc-btn--sm" onClick={cancelList}>取消加载</button></div>}
 
       {loading && results.length === 0 ? (
-        <div className="browse-loading-state" role="status"><div className="browse-loading"><RefreshCw size={18} className="spin" /><span>正在加载{categories.find((item) => item.slug === category)?.label || '短剧'}…</span><button className="btn btn-outline btn-sm" onClick={cancelList}>取消加载</button></div><div className="poster-skeletons" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <div className="poster-skeleton" key={i}><div /><span /><span /></div>)}</div></div>
+        <div className="browse-loading-state" role="status"><div className="browse-loading"><RefreshCw size={18} className="spin" /><span>正在加载{categories.find((item) => item.slug === category)?.label || '短剧'}…</span><button className="btn btn-outline btn-sm mc-btn mc-btn--secondary mc-btn--sm" onClick={cancelList}>取消加载</button></div><div className="poster-skeletons" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <div className="poster-skeleton browse-shared-skeleton" key={index}><Skeleton variant="poster" /><Skeleton variant="text" width="75%" /><Skeleton variant="text" width="45%" /></div>)}</div></div>
       ) : (
         <div className="browse-grid">
           {visibleResults.map((item) => {
@@ -659,19 +663,14 @@ function Browse({ onNavigate, active = true }) {
                 title={item.series_title}
               >
                 <div className="browse-cover">
-                  {item.rank > 0 && <span className="browse-rank-badge">第 {item.rank} 名</span>}
-                  {item.cover ? (
-                    <img src={item.cover} alt={item.series_title} loading="lazy"
-                      onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} />
-                  ) : (
-                    <div className="cover-placeholder"><Film size={22} /></div>
-                  )}
+                  <PosterCard title={item.series_title || '未命名短剧'} cover={item.cover} className="browse-poster" />
+                  {item.rank > 0 && <span className="browse-rank-badge"><Badge>第 {item.rank} 名</Badge></span>}
                   {(item.episode_label || item.episode_count > 0) && (
-                    <span className="browse-ep-badge">{item.episode_label || `${item.episode_count} 集`}</span>
+                    <span className="browse-ep-badge"><Badge>{item.episode_label || `${item.episode_count} 集`}</Badge></span>
                   )}
                   {dl && dl.completed > 0 && (
                     <span className="browse-dl-badge">
-                      <Check size={11} /> {dl.completed}/{dl.total}
+                      <Badge tone="success"><Check size={11} /> {dl.completed}/{dl.total}</Badge>
                     </span>
                   )}
                   <div className="browse-hover">
@@ -691,13 +690,13 @@ function Browse({ onNavigate, active = true }) {
                   </div>
                 </div>
                 <div className="browse-card-title">{item.series_title}</div>
-                {item.completion_status === 'completed' && <div className="browse-completion-label">已完结</div>}
-                {item.completion_status === 'ongoing' && <div className="browse-completion-label">更新中</div>}
+                {item.completion_status === 'completed' && <div className="browse-completion-label"><Badge tone="success">已完结</Badge></div>}
+                {item.completion_status === 'ongoing' && <div className="browse-completion-label"><Badge tone="accent">更新中</Badge></div>}
                 {item.heat && <div className="browse-card-heat">{item.heat}</div>}
                 {item.tags && item.tags.length > 0 && (
                   <div className="browse-card-tags">
                     {item.tags.slice(0, 2).map((t) => (
-                      <span key={t} className="browse-tag">{t}</span>
+                      <span key={t} className="browse-tag"><Chip>{t}</Chip></span>
                     ))}
                   </div>
                 )}
@@ -710,12 +709,13 @@ function Browse({ onNavigate, active = true }) {
       {/* 分页 */}
       {totalPages > 1 && (
         <div className="browse-pager">
-          <button className="pager-item" aria-label="上一页" disabled={displayedPage <= 1 || meta.cursorExpired} onClick={() => gotoPage(displayedPage - 1)}>‹</button>
+          <button className="pager-item mc-btn mc-btn--ghost mc-btn--sm" aria-label="上一页" disabled={displayedPage <= 1 || meta.cursorExpired} onClick={() => gotoPage(displayedPage - 1)}>‹</button>
           {pageNumbers.map((n, i) => (
             <React.Fragment key={n}>
               {i > 0 && n - pageNumbers[i - 1] > 1 && <span className="pager-gap">…</span>}
               <button
-                className={`pager-item ${n === displayedPage ? 'active' : ''}`}
+                className={`pager-item mc-btn mc-btn--ghost mc-btn--sm ${n === displayedPage ? 'active' : ''}`}
+                aria-current={n === displayedPage ? 'page' : undefined}
                 disabled={meta.cursorExpired}
                 onClick={() => gotoPage(n)}
               >
@@ -723,11 +723,11 @@ function Browse({ onNavigate, active = true }) {
               </button>
             </React.Fragment>
           ))}
-          <button className="pager-item" aria-label="下一页" disabled={displayedPage >= totalPages || meta.cursorExpired} onClick={() => gotoPage(displayedPage + 1)}>›</button>
+          <button className="pager-item mc-btn mc-btn--ghost mc-btn--sm" aria-label="下一页" disabled={displayedPage >= totalPages || meta.cursorExpired} onClick={() => gotoPage(displayedPage + 1)}>›</button>
         </div>
       )}
 
-      {!totalPages && (displayedPage > 1 || meta.hasMore) && <div className="browse-pager"><button className="pager-item" disabled={displayedPage <= 1 || loading || meta.cursorExpired} onClick={() => gotoPage(displayedPage - 1)}>上一页</button><span>第 {displayedPage} 页</span><button className="pager-item" disabled={!meta.hasMore || loading || meta.cursorExpired} onClick={() => gotoPage(displayedPage + 1)}>下一页</button></div>}
+      {!totalPages && (displayedPage > 1 || meta.hasMore) && <div className="browse-pager"><button className="pager-item mc-btn mc-btn--ghost mc-btn--sm" disabled={displayedPage <= 1 || loading || meta.cursorExpired} onClick={() => gotoPage(displayedPage - 1)}>上一页</button><span aria-live="polite">第 {displayedPage} 页</span><button className="pager-item mc-btn mc-btn--ghost mc-btn--sm" disabled={!meta.hasMore || loading || meta.cursorExpired} onClick={() => gotoPage(displayedPage + 1)}>下一页</button></div>}
 
       {/* ===== 剧集详情抽屉 ===== */}
       {(detail || detailLoading) && (
@@ -738,7 +738,7 @@ function Browse({ onNavigate, active = true }) {
                 <Film size={18} />
                 <span>{detail ? `《${detail.series_title}》` : '加载中…'}</span>
               </div>
-              <button className="icon-btn" onClick={closeDetail} title="关闭">
+              <button className="icon-btn mc-icon-btn mc-icon-btn--ghost" onClick={closeDetail} title="关闭" aria-label="关闭">
                 <X size={16} />
               </button>
             </div>
@@ -751,7 +751,7 @@ function Browse({ onNavigate, active = true }) {
             )}
 
             {detailLoading && (
-              <div className="browse-loading">
+              <div className="browse-loading" role="status">
                 <RefreshCw size={18} className="spin" />
                 <span>正在拉取全集…</span>
               </div>
@@ -783,15 +783,15 @@ function Browse({ onNavigate, active = true }) {
                           onChange={(e) => { setRangeInput(e.target.value); setRangeError(''); }}
                           onKeyDown={(e) => isSubmitKey(e) && applyRange(rangeInput)}
                         />
-                        <button className="btn btn-outline btn-sm" onClick={() => applyRange(rangeInput)}>应用</button>
+                        <button className="btn btn-outline btn-sm mc-btn mc-btn--secondary mc-btn--sm" onClick={() => applyRange(rangeInput)}>应用</button>
                       </div>
                       {rangeError && <p className="alert alert-error" role="alert">{rangeError}</p>}
                       <div className="preset-row mt8">
-                        <button className="btn-chip" onClick={() => applyRange(`1-${Math.min(10, detail.total)}`)}>前10集</button>
-                        <button className="btn-chip" onClick={() => applyRange(`1-${Math.min(30, detail.total)}`)}>前30集</button>
-                        <button className="btn-chip" onClick={() => applyRange(`${Math.max(1, detail.total - 29)}-${detail.total}`)}>后30集</button>
-                        <button className="btn-chip" onClick={() => setSelectedIdx(new Set(detail.episodes.filter((e) => !e.locked).map((e) => e.vid_index)))}>全选</button>
-                        <button className="btn-chip" onClick={() => setSelectedIdx(new Set())}>清空</button>
+                        <button className="btn-chip mc-chip" onClick={() => applyRange(`1-${Math.min(10, detail.total)}`)}>前10集</button>
+                        <button className="btn-chip mc-chip" onClick={() => applyRange(`1-${Math.min(30, detail.total)}`)}>前30集</button>
+                        <button className="btn-chip mc-chip" onClick={() => applyRange(`${Math.max(1, detail.total - 29)}-${detail.total}`)}>后30集</button>
+                        <button className="btn-chip mc-chip" onClick={() => setSelectedIdx(new Set(detail.episodes.filter((e) => !e.locked).map((e) => e.vid_index)))}>全选</button>
+                        <button className="btn-chip mc-chip" onClick={() => setSelectedIdx(new Set())}>清空</button>
                       </div>
                     </div>
                   </div>
@@ -815,14 +815,16 @@ function Browse({ onNavigate, active = true }) {
                 </div>
 
                 <div className="browse-drawer-foot">
-                  <button className="btn btn-outline" disabled={!detail.episodes.some((ep) => !ep.locked)} onClick={playNow}>
+                  <button type="button" className="btn btn-outline mc-btn mc-btn--secondary" onClick={() => { const seriesId = detail.series_id; closeDetail(); onNavigate?.('detail', { seriesId }); }}>剧集详情</button>
+                  <button className="btn btn-outline mc-btn mc-btn--secondary" disabled={!detail.episodes.some((ep) => !ep.locked)} onClick={playNow}>
                     <Play size={15} />
                     立即播放
                   </button>
                   <div className="browse-foot-right">
                     <button
-                      className="btn btn-primary"
+                      className="btn btn-primary mc-btn mc-btn--primary"
                       disabled={submitting || selectedIdx.size === 0}
+                      aria-busy={submitting ? 'true' : undefined}
                       onClick={downloadSelected}
                     >
                       <Download size={15} />

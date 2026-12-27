@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import './HongguoDownload.css';
+import '../ui/ui.css';
 import { Search, Film, RefreshCw, ExternalLink } from './icons';
 import { isSubmitKey } from './episodeRange';
 import { readSearchHistory, saveSearchTerm, removeSearchTerm, clearSearchHistory, rememberCatalogTitles, getSearchSuggestions } from '../searchHistory';
@@ -317,7 +318,7 @@ function SearchPanel({ onSelectSeries, onSwitchToInput, active = true, seedTerm 
   const duplicateCount = results ? results.reduce((total, item) => total + (item.also_on?.length || 0), 0) : 0;
 
   return (
-    <div className="hongguo-card">
+    <div className="hongguo-card search-panel">
       <div className="card-header-title">
         <Search size={18} />
         <span>搜索短剧</span>
@@ -325,10 +326,11 @@ function SearchPanel({ onSelectSeries, onSwitchToInput, active = true, seedTerm 
       </div>
 
       {sourcesError && <p className="settings-hint" role="status">来源列表更新失败，暂用上次列表；可在设置重新保存来源后重试。</p>}
-      <div className="input-group">
+      <div className="input-group search-panel-input-row" role="search" aria-label="按剧名搜索短剧">
+        <div className="mc-search__control search-panel-input-control">
         <input
           type="text"
-          className="input-field"
+          className="input-field mc-search__input"
           aria-label="搜索短剧名称"
           aria-describedby="search-suggestions-hint"
           ref={inputRef}
@@ -339,7 +341,8 @@ function SearchPanel({ onSelectSeries, onSwitchToInput, active = true, seedTerm 
           onChange={(e) => changeKeyword(e.target.value)}
           onKeyDown={(e) => isSubmitKey(e) && doSearch()}
         />
-        <button className="btn btn-primary" onClick={doSearch} disabled={loading || sourcesLoading}>
+        </div>
+        <button className="btn btn-primary mc-btn mc-btn--primary" onClick={doSearch} disabled={loading || sourcesLoading} aria-busy={loading ? 'true' : undefined}>
           {loading ? (
             <>
               <RefreshCw size={16} className="spin" />

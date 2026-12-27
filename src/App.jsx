@@ -1,25 +1,26 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Film, Download, Settings, Play, Home as HomeIcon, Search, Clock, User, Megaphone, Bookmark, Flame } from './components/icons';
-import HongguoDownload from './components/HongguoDownload';
-import DownloadManager from './components/DownloadManager';
 import HomePage from './components/Home';
-import SettingsPage from './components/Settings';
-import Player from './components/Player';
 import Browse from './components/Browse';
-import PageMenu from './components/PageMenu';
+import DramaFeed from './components/DramaFeed';
+import HongguoDownload from './components/HongguoDownload';
+import Player from './components/Player';
 import WatchHistory from './components/WatchHistory';
+import ReleaseCalendar from './components/ReleaseCalendar';
+import DownloadManager from './components/DownloadManager';
+import AccountManagement from './components/AccountManagement';
+import SettingsPage from './components/Settings';
+import UpdateCheckSettings from './components/UpdateCheckSettings';
+import ReleaseNotesList from './components/ReleaseNotesList';
+import SeriesDetail from './components/SeriesDetail';
+import PageMenu from './components/PageMenu';
 import { initializeTheme } from './theme';
 import useStealthWindow from './components/useStealthWindow';
 import './components/StealthWindow.css';
 import AppUpdateNotice from './components/AppUpdateNotice';
-import DramaFeed from './components/DramaFeed';
-import ReleaseCalendar from './components/ReleaseCalendar';
-import AccountManagement from './components/AccountManagement';
 import CommandPalette from './components/CommandPalette';
 import Backdrop from './components/Backdrop';
 import TitleBar from './components/TitleBar';
-import UpdateCheckSettings from './components/UpdateCheckSettings';
-import ReleaseNotesList from './components/ReleaseNotesList';
 import brandIcon from '../build/icon.ico';
 import { useI18n } from './i18n.js';
 
@@ -38,6 +39,104 @@ function MoreIcon({ size = 16 }) {
     <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
   </svg>;
 }
+
+// ============================================================
+// 统一路由表：新增页面只改本文件
+//   1) GROUPS 里确认所属分组（或新增分组）
+//   2) ROUTES 里追加一条 { id, label, labelKey, icon, group, render }
+// 侧栏、页签、工具栏位置与页面渲染都由这里派生，App 不再 switch 页面。
+// （路由表必须留在 App.jsx 内：既有测试桩按组件导入名渲染页面。）
+// ============================================================
+const ROUTES = [
+  { id: 'home', label: '首页', labelKey: 'nav.home', icon: HomeIcon, group: 'home',
+    render: ctx => <HomePage active={ctx.active} onNavigate={ctx.navigate} /> },
+  { id: 'browse', label: '发现短剧', labelKey: 'nav.browse', icon: Film, group: 'discover',
+    render: ctx => <Browse active={ctx.active} onNavigate={ctx.navigate} /> },
+  { id: 'feed', label: '热播推荐', labelKey: 'nav.feed', icon: Flame, group: 'discover',
+    render: ctx => ctx.active ? <DramaFeed onNavigate={ctx.navigate} /> : null },
+  { id: 'detail', label: '剧集详情', labelKey: 'nav.detail', icon: Film, group: 'discover', hidden: true,
+    render: ctx => <SeriesDetail active={ctx.active} seriesId={ctx.detailSeriesId} onNavigate={ctx.navigate} onBack={ctx.onDetailBack} backLabel={ctx.detailBackLabel} /> },
+  { id: 'download', label: '搜索与下载', labelKey: 'nav.download', icon: Search, group: 'download',
+    render: ctx => <HongguoDownload active={ctx.active} onNavigate={ctx.navigate} seedTerm={ctx.searchSeed} /> },
+  { id: 'player', label: '我的剧库', labelKey: 'nav.player', icon: Play, group: 'player',
+    render: ctx => ctx.playerMounted ? (
+      <Player
+        portrait={ctx.layout === 'portrait'}
+        episodesOpen={ctx.episodesOpen}
+        setEpisodesOpen={ctx.setEpisodesOpen}
+        actionsHidden={ctx.actionsHidden || (ctx.borderless && ctx.layout === 'portrait')}
+        active={ctx.active}
+        target={ctx.playerTarget}
+        onSeriesSelected={ctx.onSeriesSelected}
+        onFloatingChange={ctx.setFloatingPlayer}
+        onNavigate={ctx.navigate}
+      />
+    ) : null },
+  { id: 'history', label: '观看记录', labelKey: 'nav.history', icon: Clock, group: 'activity',
+    render: ctx => <WatchHistory active={ctx.active} onNavigate={ctx.navigate} /> },
+  { id: 'calendar', label: '收藏与上新', labelKey: 'nav.calendar', icon: Bookmark, group: 'activity',
+    render: ctx => <ReleaseCalendar opening={ctx.calendarOpening} active={ctx.active} onPlay={ctx.onCalendarPlay} /> },
+  { id: 'manager', label: '下载管理', labelKey: 'nav.manager', icon: Download, group: 'manager', render: ctx => <DownloadManager active={ctx.active} onNavigate={ctx.navigate} /> },
+  { id: 'account', label: '登录账号', labelKey: 'nav.account', icon: User, group: 'account', render: ctx => <AccountManagement active={ctx.active} /> },
+  { id: 'settings', label: '设置', labelKey: 'nav.settings', icon: Settings, group: 'settings',
+    render: ctx => <SettingsPage active={ctx.active} preview={ctx.appInfo?.preview} appInfo={ctx.appInfo} /> },
+  { id: 'announcements', label: '更新日志', labelKey: 'nav.announcements', icon: Megaphone, group: 'settings',
+    render: ctx => (
+      <div className="settings-container">
+        <div className="settings-header"><Megaphone size={22} /><div><h2>{ctx.t('announcements.title', '更新日志')}</h2><p className="page-description">{ctx.t('announcements.subtitle', '检查新版本，查看每个版本更新了什么。')}</p></div></div>
+        <section className="settings-card" aria-label={ctx.t('announcements.title', '检测更新设置')}>
+          {ctx.appInfo?.preview ? <p className="settings-hint">{ctx.t('nav.preview', '功能预览')} {ctx.t('announcements.subtitle', '不接收正式版更新。')}</p> : <UpdateCheckSettings />}
+        </section>
+        <section className="settings-card" aria-label="版本更新日志">
+          <ReleaseNotesList />
+        </section>
+      </div>
+    ) },
+];
+
+const GROUPS = [
+  { id: 'home', label: '首页', labelKey: 'nav.home', icon: HomeIcon, section: '浏览' },
+  { id: 'discover', label: '发现', labelKey: 'nav.discover', icon: Film, section: '浏览' },
+  { id: 'download', label: '搜索与下载', labelKey: 'nav.download', icon: Search, section: '浏览' },
+  { id: 'player', label: '我的剧库', labelKey: 'nav.player', icon: Play, section: '内容' },
+  { id: 'activity', label: '观看动态', labelKey: 'nav.activity', icon: Clock, section: '内容' },
+  { id: 'manager', label: '下载管理', labelKey: 'nav.manager', icon: Download, section: '任务' },
+  { id: 'account', label: '账号', labelKey: 'nav.account', icon: User, section: '工具' },
+  { id: 'settings', label: '设置', labelKey: 'nav.settings', icon: Settings, section: '工具' },
+];
+
+const TOOL_SECTION = '工具';
+const routeById = new Map(ROUTES.map(route => [route.id, route]));
+const groupById = new Map(GROUPS.map(group => [group.id, group]));
+
+function getGroupForPage(pageId) {
+  const route = routeById.get(pageId);
+  return route ? groupById.get(route.group) || null : null;
+}
+
+function getTabsForGroup(group) {
+  if (!group) return [];
+  return ROUTES
+    .filter(route => route.group === group.id && !route.hidden)
+    .map(route => ({ id: route.id, label: route.label, labelKey: route.labelKey, icon: route.icon, group: route.group }));
+}
+
+function renderRoute(pageId, ctx) {
+  const route = routeById.get(pageId) || routeById.get('download');
+  return route.render(ctx);
+}
+
+const visibleRoutes = ROUTES.filter(route => !route.hidden);
+function withPages(group) {
+  return { ...group, pages: visibleRoutes.filter(route => route.group === group.id).map(route => route.id) };
+}
+const NAV_GROUPS = GROUPS.filter(group => group.section !== TOOL_SECTION).map(withPages);
+const FOOTER_NAV_GROUPS = GROUPS.filter(group => group.section === TOOL_SECTION).map(withPages);
+const ALL_NAV_GROUPS = [...NAV_GROUPS, ...FOOTER_NAV_GROUPS];
+const SIDEBAR_SECTIONS = ['浏览', '内容', '任务'].map(section => ({
+  section,
+  groups: NAV_GROUPS.filter(group => group.section === section),
+}));
 
 function ToolbarMore({ children }) {
   const [open, setOpen] = useState(false);
@@ -81,43 +180,8 @@ function ToolbarMore({ children }) {
   </div>;
 }
 
-const MENU = [
-  { id: 'home', label: '首页', labelKey: 'nav.home', icon: HomeIcon },
-  { id: 'browse', label: '发现短剧', labelKey: 'nav.browse', icon: Film },
-  { id: 'feed', label: '热播推荐', labelKey: 'nav.feed', icon: Flame },
-  { id: 'download', label: '搜索与下载', labelKey: 'nav.download', icon: Search },
-  { id: 'player', label: '我的剧库', labelKey: 'nav.player', icon: Play },
-  { id: 'history', label: '观看记录', labelKey: 'nav.history', icon: Clock },
-  { id: 'calendar', label: '收藏与上新', labelKey: 'nav.calendar', icon: Bookmark },
-  { id: 'manager', label: '下载管理', labelKey: 'nav.manager', icon: Download },
-  { id: 'account', label: '登录账号', labelKey: 'nav.account', icon: User },
-  { id: 'announcements', label: '更新日志', labelKey: 'nav.announcements', icon: Megaphone },
-  { id: 'settings', label: '设置', labelKey: 'nav.settings', icon: Settings },
-];
+const MENU = visibleRoutes.map(route => ({ id: route.id, label: route.label, labelKey: route.labelKey, icon: route.icon, group: route.group }));
 
-const NAV_GROUPS = [
-  { id: 'home', label: '首页', labelKey: 'nav.home', icon: HomeIcon, pages: ['home'], section: '浏览' },
-  { id: 'discover', label: '发现', labelKey: 'nav.discover', icon: Film, pages: ['browse', 'feed'], section: '浏览' },
-  { id: 'download', label: '搜索与下载', labelKey: 'nav.download', icon: Search, pages: ['download'], section: '浏览' },
-  { id: 'player', label: '我的剧库', labelKey: 'nav.player', icon: Play, pages: ['player'], section: '内容' },
-  { id: 'activity', label: '观看动态', labelKey: 'nav.activity', icon: Clock, pages: ['history', 'calendar'], section: '内容' },
-  { id: 'manager', label: '下载管理', labelKey: 'nav.manager', icon: Download, pages: ['manager'], section: '任务' },
-];
-
-const FOOTER_NAV_GROUPS = [
-  { id: 'account', label: '账号', labelKey: 'nav.account', icon: User, pages: ['account'], section: '工具' },
-  { id: 'settings', label: '设置', labelKey: 'nav.settings', icon: Settings, pages: ['settings', 'announcements'], section: '工具' },
-];
-
-const ALL_NAV_GROUPS = [...NAV_GROUPS, ...FOOTER_NAV_GROUPS];
-const SIDEBAR_SECTIONS = ['浏览', '内容', '任务'].map(section => ({
-  section,
-  groups: NAV_GROUPS.filter(group => group.section === section),
-}));
-
-function findNavGroup(pageId) {
-  return ALL_NAV_GROUPS.find(group => group.pages.includes(pageId));
-}
 
 export default function App() {
   const localeApi = typeof useI18n === 'function' ? useI18n() : { locale: 'zh-CN', t: (_key, fallback) => fallback };
@@ -152,6 +216,8 @@ export default function App() {
   const floatingPlayer = useRef(false);
   const setFloatingPlayer = useCallback(value => { floatingPlayer.current = value; }, []);
   const [playerTarget, setPlayerTarget] = useState(null); // 浏览页点播 -> 播放页选中
+  const [detailSeriesId, setDetailSeriesId] = useState(''); // 独立详情页当前剧集（真实 series_id）
+  const [detailReturnPage, setDetailReturnPage] = useState('browse');
   const rememberPlayerSeries = useCallback((seriesId) => {
     // 保留命令时间戳避免重复初始化；重新挂载时只按当前系列的最新断点恢复。
     setPlayerTarget(target => ({ seriesId, resume: true, autoplay: false, ts: target?.ts }));
@@ -202,7 +268,9 @@ export default function App() {
     });
   }, []);
 
-  const navigate = (nextPage) => {
+  const navigate = (nextPage, params) => {
+    if (nextPage === 'detail' && pageRef.current !== 'detail') setDetailReturnPage(pageRef.current);
+    if (nextPage === 'detail' && params && params.seriesId) setDetailSeriesId(String(params.seriesId));
     if (nextPage !== pageRef.current) {
       calendarRequest.current++;
       calendarOpeningRef.current = false;
@@ -214,62 +282,53 @@ export default function App() {
     setPage(nextPage);
   };
 
-  const renderPage = (id) => {
-    switch (id) {
-      case 'home':
-        return <HomePage active={page === id} onNavigate={navigate} />;
-      case 'browse':
-        return <Browse active={page === id} onNavigate={navigate} />;
-      case 'player':
-        return playerMounted ? <Player portrait={layout === 'portrait'} episodesOpen={episodesOpen} setEpisodesOpen={setEpisodesOpen} actionsHidden={actionsHidden || (borderless && layout === 'portrait')} active={page === id} target={playerTarget} onSeriesSelected={rememberPlayerSeries} onFloatingChange={setFloatingPlayer} onNavigate={navigate} /> : null;
-      case 'feed':
-        return page === 'feed' ? <DramaFeed onNavigate={navigate} /> : null;
-      case 'calendar':
-        return <ReleaseCalendar opening={calendarOpening} active={page === id} onPlay={async ({ seriesId }) => {
-          if (pageRef.current !== 'calendar' || calendarOpeningRef.current) return;
-          const version = ++calendarRequest.current;
-          calendarOpeningRef.current = true;
-          setCalendarOpening(seriesId);
-          try {
-            const payload = { seriesId, resume: true };
-            let result = await window.electronAPI.playSeries(payload);
-            if (version !== calendarRequest.current) return;
-            if (!result?.success && result?.code === 'SERIES_NOT_FOUND') {
-              const resolved = await window.electronAPI.searchResolve(seriesId);
-              if (version !== calendarRequest.current) return;
-              if (!resolved?.success) throw new Error(resolved?.error || '加载剧集失败，请重试');
-              result = await window.electronAPI.playSeries(payload);
-            }
-            if (!result?.success) throw new Error(result?.error || '打开播放失败，请重试');
-          } catch (error) {
-            if (version === calendarRequest.current) setStorageError(error.message);
-          } finally {
-            if (version === calendarRequest.current) { calendarOpeningRef.current = false; setCalendarOpening(''); }
-          }
-        }} />;
-      case 'history':
-        return <WatchHistory active={page === id} onNavigate={navigate} />;
-      case 'account':
-        return <AccountManagement active={page === id} />;
-      case 'manager':
-        return <DownloadManager active={page === id} onNavigate={navigate} />;
-      case 'announcements':
-        return <div className="settings-container">
-          <div className="settings-header"><Megaphone size={22} /><div><h2>{t('announcements.title', '更新日志')}</h2><p className="page-description">{t('announcements.subtitle', '检查新版本，查看每个版本更新了什么。')}</p></div></div>
-          <section className="settings-card" aria-label={t('announcements.title', '检测更新设置')}>
-            {appInfo?.preview ? <p className="settings-hint">{t('nav.preview', '功能预览')} {t('announcements.subtitle', '不接收正式版更新。')}</p> : <UpdateCheckSettings />}
-          </section>
-          <section className="settings-card" aria-label="版本更新日志">
-            <ReleaseNotesList />
-          </section>
-        </div>;
-      case 'settings':
-        return <SettingsPage active={page === id} preview={appInfo?.preview} appInfo={appInfo} />;
-      case 'download':
-      default:
-        return <HongguoDownload active={page === id} onNavigate={navigate} seedTerm={searchSeed} />;
+  // 日历页点播：保持原有请求版本保护与 SERIES_NOT_FOUND 兜底，行为不变。
+  const openFromCalendar = async ({ seriesId }) => {
+    if (pageRef.current !== 'calendar' || calendarOpeningRef.current) return;
+    const version = ++calendarRequest.current;
+    calendarOpeningRef.current = true;
+    setCalendarOpening(seriesId);
+    try {
+      const payload = { seriesId, resume: true };
+      let result = await window.electronAPI.playSeries(payload);
+      if (version !== calendarRequest.current) return;
+      if (!result?.success && result?.code === 'SERIES_NOT_FOUND') {
+        const resolved = await window.electronAPI.searchResolve(seriesId);
+        if (version !== calendarRequest.current) return;
+        if (!resolved?.success) throw new Error(resolved?.error || '加载剧集失败，请重试');
+        result = await window.electronAPI.playSeries(payload);
+      }
+      if (!result?.success) throw new Error(result?.error || '打开播放失败，请重试');
+    } catch (error) {
+      if (version === calendarRequest.current) setStorageError(error.message);
+    } finally {
+      if (version === calendarRequest.current) { calendarOpeningRef.current = false; setCalendarOpening(''); }
     }
   };
+
+  // 页面渲染交给统一路由表（src/routes.jsx），此处不再 switch 硬编码。
+  const renderPage = (id) => renderRoute(id, {
+    active: page === id,
+    page,
+    navigate,
+    layout,
+    episodesOpen,
+    setEpisodesOpen,
+    actionsHidden,
+    borderless,
+    playerMounted,
+    playerTarget,
+    onSeriesSelected: rememberPlayerSeries,
+    setFloatingPlayer,
+    calendarOpening,
+    onCalendarPlay: openFromCalendar,
+    searchSeed,
+    detailSeriesId,
+    onDetailBack: () => navigate(detailReturnPage),
+    detailBackLabel: `返回${routeById.get(detailReturnPage)?.label || '发现'}`,
+    appInfo,
+    t,
+  });
 
   const toggleLayout = async () => {
     if (layoutLock.current) return;
@@ -291,8 +350,8 @@ export default function App() {
 
   const isMac = appInfo?.platform === 'darwin' || (!appInfo?.platform && /Mac/.test(navigator.platform));
   const currentPage = MENU.find((item) => item.id === page);
-  const currentGroup = findNavGroup(page);
-  const currentTabs = currentGroup?.pages.map(id => MENU.find(item => item.id === id)).filter(Boolean) || [];
+  const currentGroup = getGroupForPage(page);
+  const currentTabs = getTabsForGroup(currentGroup);
   const navigateGroup = (group) => {
     const next = group.pages.includes(page) ? page : group.pages[0];
     navigate(next);
@@ -318,7 +377,7 @@ export default function App() {
               {section.groups.map(item => {
                 const group = item;
                 const Icon = group.icon;
-                const active = group.pages.includes(page);
+                const active = currentGroup?.id === group.id;
                 const label = t(group.labelKey, group.label);
                 return <button lang={locale} key={item.id} className={`sidebar-item ${active ? 'active' : ''}`}
                   data-nav-group={group.id} data-nav-page={group.pages[0]} aria-label={label}
@@ -334,7 +393,7 @@ export default function App() {
         <div className="sidebar-footer">
           {FOOTER_NAV_GROUPS.map(group => {
             const Icon = group.icon;
-            const active = group.pages.includes(page);
+            const active = currentGroup?.id === group.id;
             const label = t(group.labelKey, group.label);
             return <button lang={locale} key={group.id} data-nav-group={group.id} data-nav-page={group.pages[0]}
               className={`sidebar-item ${active ? 'active' : ''}`} aria-label={label}
@@ -402,7 +461,7 @@ export default function App() {
         <nav className="compact-navigation" aria-label="竖屏导航">
           {ALL_NAV_GROUPS.map((group) => {
             const Icon = group.icon;
-            const active = group.pages.includes(page);
+            const active = currentGroup?.id === group.id;
             const label = t(group.labelKey, group.label);
             return <button lang={locale} key={group.id} data-nav-group={group.id} data-nav-page={group.pages[0]}
               aria-current={active ? 'page' : undefined} onClick={() => navigateGroup(group)} title={label}>
