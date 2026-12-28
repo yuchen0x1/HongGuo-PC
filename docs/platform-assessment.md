@@ -1,5 +1,11 @@
 # 平台可行性与支持范围
 
+> 状态口径更新（2026-12-28）：本文是历史可行性与技术约束评估，其中“等级”不代表当前优先级/实现/支持。现行平台范围、P0–P10顺序、阶段与支持状态以 [平台路线图](platform-roadmap.md)、[平台支持矩阵](platform-support-matrix.md)、[跨平台架构](cross-platform-architecture.md) 为准；Modern Cinema第12/13节保留S2验收，第14节是现行S3约束。正式仍6.53；已整合S2.1/S2.2、当前准备6.55源码候选未发行，v6.54冻结候选失败。智能手表不开发；ARM64 Windows/浏览器扩展/独立CLI/公共云仅历史候选，不纳入本轮承诺。
+>
+> 当前技术校正：运行栈Electron45.5.0，下面Electron44/等级与成本结论只作当时评估。所有移动/TV/车载/鸿蒙均无客户端；不能因为历史简表漏列Google TV/Apple TV/Fire TV/HarmonyOS/AAOS而排除，它们均在现行路线图。iOS不可复用Node入口/任意子进程，但可另评估FFmpeg库的许可/包体/审核；Compose for TV是首选候选，Leanback已弃用；AAOS按驻车视频类别/OEM/UX限制，不能简单归为音频模板；HarmonyOS按系统版本比较ArkTS与RN/Flutter适配备选。框架支持不等于本产品通过。
+>
+> 现行依赖：P3–P9先本地能力和Sync契约预留，P10后逐端启用；HongGuo Sync尚未实现。N/N-1按主版本、次版本只兼容加法；设备/令牌安全存储失败停Sync注册上传，拒绝明文回退。S3新改文件零违规，SHA-256冻结仅容许未改旧文件，静态门禁涵盖ui/pages/helpers/core/services与间接依赖，不能替代业务/Token/a11y专项。
+
 评估基线为 Windows 版 Electron 44、React、Node.js 主进程、固定的 preload IPC 桥、FFmpeg/x264、应用配置 JSON 与已挂载的本地文件系统。桌面核心闭环包括发现、搜索、账号、在线播放、下载、追更、观看记录、剧库、画中画、DLNA、NAS 导出及安装更新。平台判断覆盖功能、交互、权限、硬件、分发及维护条件。
 
 | 候选 | 等级 | 核心功能、体验与权限 | 交付、长期更新与成本 |

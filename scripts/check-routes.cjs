@@ -6,8 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const app = fs.readFileSync(path.join(root, 'src/App.jsx'), 'utf8');
-const home = fs.readFileSync(path.join(root, 'src/components/Home.jsx'), 'utf8');
+const appSource = fs.readFileSync(path.join(root, 'src/App.jsx'), 'utf8');
+// Git checks out CRLF on Windows; source-format assertions must not depend on host EOLs.
+const normalizeNewlines = source => source.replace(/\r\n?/g, '\n');
+const app = normalizeNewlines(appSource);
+const home = normalizeNewlines(fs.readFileSync(path.join(root, 'src/components/Home.jsx'), 'utf8'));
 
 assert.equal(fs.existsSync(path.join(root, 'src/routes.jsx')), false, 'route table stays inline in App.jsx so existing component-import test stubs keep working');
 
@@ -19,8 +22,14 @@ const routeSection = app.slice(routesStart, groupsStart);
 const groupSection = app.slice(groupsStart, toolStart);
 
 const groupIds = [...groupSection.matchAll(/^\s{2}\{ id: '([\w-]+)',/gm)].map(match => match[1]);
-const entries = [...routeSection.matchAll(/^ {2}\{ id: '([\w-]+)', label: '([^']+)', labelKey: '([^']+)', icon: (\w+), group: '([\w-]+)'(, hidden: true)?,(?:\n {4})? ?render:/gm)];
+const routePattern = /^ {2}\{ id: '([\w-]+)', label: '([^']+)', labelKey: '([^']+)', icon: (\w+), group: '([\w-]+)'(, hidden: true)?,(?:\n {4})? ?render:/gm;
+const parseEntries = source => [...normalizeNewlines(source).matchAll(routePattern)];
+const entries = parseEntries(routeSection);
 const routeIds = entries.map(match => match[1]);
+// Regression for v6.54's Windows candidate: all routes must survive both checkout styles.
+for (const fixture of [routeSection, routeSection.replace(/\n/g, '\r\n')]) {
+  assert.deepEqual(parseEntries(fixture).map(match => match[1]), routeIds, 'LF and CRLF route metadata parse identically');
+}
 assert.equal(routeIds.length, 12, 'every route is declared with one uniform metadata line followed by its renderer');
 assert.deepEqual(routeIds, ['home', 'browse', 'feed', 'detail', 'download', 'player', 'history', 'calendar', 'manager', 'account', 'settings', 'announcements'], 'route registry keeps every existing page id and adds detail');
 assert.deepEqual(groupIds, ['home', 'discover', 'download', 'player', 'activity', 'manager', 'account', 'settings'], 'navigation groups stay in order');

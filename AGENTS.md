@@ -6,6 +6,20 @@
 - 必要的并行 Git 工作树放在 `.local/worktrees/`，临时分析放在 `.local/analysis/`，备份归档放在 `backups/`，构建与验收产物沿用项目内已有目录；本地资料不得进入公开发行资产。
 - 任务结束后整理临时工作树。清理前保全独有提交、未提交修改、未跟踪文件及被忽略的有效资料，并验证备份；使用 Git 正规移除工作树。目录联接只移除链接本身，不得递归删除共享目标。
 
+## 跨平台定位与 S3 约束
+
+- 长期定位为多平台产品（HongGuo / 红果短剧），不再定位为单一 Windows 软件；桌面端保留 Electron 基础。智能手表明确不开发，不纳入路线图或支持矩阵。
+- 纳入路线图的平台：Windows 10/11；Linux（Ubuntu、Debian、Fedora、Arch Linux 等适配发行版）；macOS（Intel、Apple Silicon）；Android 手机/平板/折叠屏；iPhone/iPad；HarmonyOS（按系统版本与开发能力评估）；Android TV、Google TV、Apple TV、Amazon Fire TV；Android Automotive OS；Web 浏览器/PWA；Docker/NAS 私有部署。
+- 当前正式支持平台只有 Windows x64（Windows 10/11 共用安装包；6.53 为当前正式版）；源码已整合 S2.1/S2.2，当前准备6.55.0候选，尚未正式发行；v6.54冻结候选失败，标签不移动。其他平台一律“未开始”，不得宣称支持。`docs/platform-support-matrix.md` 是状态单一来源；严格按“未开始/开发中/可构建/可安装/基础功能通过/完整验收/正式支持”记录证据。共享工件/CI不是Win10实机安装、启动、播放、下载或迁移通过；缺证据项必须标“未单独验证”。
+- 开发顺序以 `docs/platform-roadmap.md` 的 P0–P10 为准：P0 Windows 稳定与统一核心接口 → P1 Linux → P2 macOS → P3 Android 手机/平板/折叠屏 → P4 iOS/iPadOS → P5 电视 → P6 HarmonyOS → P7 Android Automotive → P8 Web/PWA → P9 Docker/NAS → P10 HongGuo Sync 与统一生态。可做前置调研，不得越级宣称或擅自开始大规模跨平台重写。
+- 统一产品体验：产品名称、品牌视觉、版本体系（统一产品 SemVer，如 7.0.0；平台构建号可不同）、账号体系边界、内容数据模型、收藏追剧规则、播放记录格式、设置语义、同步协议、错误码/日志、更新公告；UI 必须按设备适配（桌面工作台/移动/平板自适应/TV 10 英尺/车载安全/浏览器），不得把桌面 UI 原样搬走，也不得强行让所有平台使用同一 UI 框架。
+- 架构边界：共享核心承载内容/剧集模型、来源规则、播放与观看记录、收藏追剧、下载任务协议、设置、搜索、更新策略、账号与认证协议、多设备同步协议、错误码与日志；平台适配层负责文件系统、网络代理、媒体播放器、后台任务、通知、权限、投屏、窗口管理、更新安装、系统媒体控制。**Electron 的 Node.js API、IPC、preload、`window.electronAPI` 不是共享接口**，只能存在于 Electron 适配层（`src/platform/electron/` 或现有主进程/preload 边界）。详细设计与技术选型评估见 `docs/cross-platform-architecture.md`。
+- S3（Windows 全页面重构）所有新建和改造的页面/组件/Hook/helper遵守 `docs/modern-cinema-upgrade-plan.md` 第14节：业务规则进纯模型/core或服务，禁止Node/process/Buffer/Electron直接依赖，只消费统一服务/模型/Design Token/错误信封 `{ok:false,error:{code,message,retryable}}`。仅 `src/platform/electron/` 可调用桥；`src/main.jsx` 仅composition导入具体适配器并注入，`App.jsx` 无特权。`src/core`/`src/services`/适配器是目标尚未实现，不假称完成。
+- 边界门禁 `scripts/check-platform-boundaries.cjs` 与 `scripts/platform-boundary-baseline.json` 冻结既有违规文件SHA-256与违规列表；只允许字节未改旧文件保留，任何新建/改造/改名文件必须零违规，不能用全仓净减少抵消。扫描含 `src/ui/pages/helpers/core/services`、未挂载页和间接本地依赖，core/services禁导具体平台/重导出；纯契约目录仍禁Node/桥。不得自动更新baseline掩盖新增违规。静态门禁不替代业务归属、Token/a11y、真实窗口与专项测试，不破坏Windows数据/更新/安全。
+- HongGuo Sync尚未实现，官方账号进度不计Sync；规范只看架构第4节。墓碑至少180天**且**活跃设备确认越过才回收，过期游标先快照重基再推；显式reset新代际优先旧completed/sample。N/N-1明确当前与上一主版本，次版本只兼容加法。P3–P9先本地业务/Sync契约预留，P10后逐端启用，不循环依赖。媒体文件/本地路径/签名地址/官方Cookie不上传；令牌/设备身份安全存储失败时停Sync注册上传、提示会话降级，拒绝明文回退。
+- 平台选型先原型再定案：iOS不能复用Node/任意子进程，但可另评估FFmpeg库及许可/审核；TV首选候选Compose for TV而非新Leanback；AAOS按驻车视频类别/OEM/审核与UX限制，不笼统禁止或允许；HarmonyOS按系统版本比较ArkTS与RN/Flutter适配备选。
+- 维护要求：平台状态、能力、优先级或契约变化时，同提交更新8份相关平台/产品/状态文档中的受影响内容；Modern Cinema第12/13节S2.1/S2.2历史验收必须保留，第14节是现行S3规范；实际候选与发行结果另记，不冒充已发布。
+
 ## 6.53 发行
 
 - 6.53（内部 `6.53.0`）已于 2026-12-26 正式发布，标签 `v6.53`，冻结源码 `ca3ce26a815f2c8cad8cdd6bb1140b8a84c6b11a`；安装器 SHA-256 `f42d342467d4b92422dfc7b434565ddf4cc5629152dadfa03aef8589f00f7bdd`（157,210,505 字节）。发行回执见 `docs/release-6.53.md`。main 上 `package.json` 保持 `6.53.0`、`previousRelease` 保持 6.52.0（否则 `--config` 的版本递增断言会失败）；下一轮 bump 到 `6.54.0` 时必须同步把 `previousRelease` 改为 6.53.0（SHA-256 `f42d342467d4b92422dfc7b434565ddf4cc5629152dadfa03aef8589f00f7bdd`）。
@@ -106,6 +120,8 @@
 - 2026-11-26 曾按要求短时改为"源码不进公开仓库"，该做法与 GPL-3.0 派生关系冲突，当日晚已恢复常规开源；6.38/6.39 的播放取源修复现已在公开 `main` 上（单集 `video_model` 路由与网页优先顺序）。本地分支 `private/6.38-core` 与 `backups/` 备份继续保留，作为历史对照。
 - 仍需补做的门禁：本机安装、重装、卸载清理、旧版应用内更新与声音输出验收；未执行的部分不得在任何文档或发布说明中写成通过。
 - 其他剧集与其他分集仍按线路逐集判断，不得用本次 5 集结果推广为整部剧或全平台可播。
+
+- 2026-12-28现状补注：旧 `private/6.38-core` 分支先完整打包为 `backups/private-6.38-core-20261228.bundle` 并通过verify后已移除，当前本地/远端仅main；这是当前整理结果，不改写当时分支/备份继续保留的历史记录。
 
 ## 6.37 发行
 

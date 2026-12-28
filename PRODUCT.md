@@ -1,5 +1,28 @@
 # 红果短剧
 
+## 平台定位与产品目标（长期）
+
+- HongGuo（产品名「红果短剧」）是多平台产品，不再定位为单一 Windows 软件；桌面端保留现有 Electron + React 应用作为 Windows/Linux/macOS 基础。
+- **当前正式支持平台只有 Windows x64**（Windows 10/11 共用 NSIS 安装包；当前正式版 6.53，EXE 未签名）。其他平台均未发布，不得表述为已支持；平台状态以 [平台支持矩阵](docs/platform-support-matrix.md) 为准。
+- **规划平台**：Windows 10、Windows 11；Linux（Ubuntu、Debian、Fedora、Arch Linux 等适配发行版）；macOS（Intel、Apple Silicon）；Android 手机/平板/折叠屏；iPhone/iPad；HarmonyOS（按系统版本与开发能力评估）；Android TV、Google TV、Apple TV、Amazon Fire TV；Android Automotive OS；Web 浏览器、PWA、Docker、NAS 私有部署。
+- **智能手表明确不在开发范围**，不纳入路线图或支持矩阵。
+- **统一体验**：所有平台保持统一的产品名称、品牌视觉、版本体系、用户账号体系、内容数据模型、收藏/追剧规则、播放记录格式、设置项语义、同步协议与更新公告体系；UI 按设备适配（桌面工作台、移动端、平板自适应、TV 10 英尺、车载安全交互、浏览器），不把桌面 UI 原样搬到其他设备。
+- **架构**：共享核心（内容/剧集模型、来源规则、播放与观看记录、收藏追剧、下载任务协议、设置、搜索、更新机制、账号与认证协议、多设备同步协议、错误码与日志）+ 平台适配层（文件系统、网络代理、媒体播放器、后台任务、通知、权限、投屏、窗口管理、更新安装、系统媒体控制）。Electron 的 Node.js API、IPC 与 preload 不是共享接口。
+- **开发顺序**：P0 Windows 稳定与统一核心接口 → P1 Linux → P2 macOS → P3 Android → P4 iOS/iPadOS → P5 TV → P6 HarmonyOS → P7 Android Automotive → P8 Web/PWA → P9 Docker/NAS → P10 HongGuo Sync 与统一生态。可编译不等于正式支持，各平台按实际验收情况发布。
+- 路线图、技术选型评估、同步协议与 S3 跨平台约束见 [平台路线图](docs/platform-roadmap.md)、[跨平台架构](docs/cross-platform-architecture.md)、[S3 现代影院升级计划第14节](docs/modern-cinema-upgrade-plan.md)。
+
+## 当前源码与后续边界（2026-12-28）
+
+正式版仍6.53；源码已整合S2.1/S2.2（审计快照`a865fd8`）：12个`src/ui`组件、Modern Cinema语义令牌、路由表、独立详情及首页/发现接入已实现。历史839单元+128平台检查、47 GUI与6播放检查见升级计划第13节，不能冒充当前整测或安装版验收。`v6.54`冻结后Windows候选失败、未发布，当前准备6.55.0候选，正式门禁未完成前不称已发行。
+
+S3全页面重写尚未开始；目标`src/core`/`src/services`/Electron适配器尚未实现。新建/改造文件必须零平台边界违规；仅字节未改旧文件可按SHA-256与违规清单冻结，不能用全仓净减少抵消。仅`src/main.jsx`组合注入具体适配器，App无特权。静态守卫不代替业务规则、Token/a11y和真实行为专项测试。
+
+HongGuo Sync尚未实现，官方账号进度不等于本机资料同步。P3–P9先本地能力和Sync契约预留，P10后逐端启用；下载文件/路径/签名地址/官方Cookie不上传。墓碑需180天与活跃游标双条件，过期先快照重基；进度reset新代际优先旧完成记录；N/N-1按主版本、次版本只兼容加法；安全存储不可用拒绝明文回退，保留本地业务并停止Sync注册上传。
+
+技术方案均先原型后定案：桌面保留Electron；TV专用首页/焦点与Compose for TV候选；iOS不复用Node/任意子进程，可另评估FFmpeg库许可/审核；AAOS按驻车视频类别/OEM/UX限制；HarmonyOS按系统版本比较ArkTS与RN/Flutter适配备选。Win10共用资产不等于独立安装/播放/下载/迁移实测通过。智能手表不开发。
+
+## 历史版本记录（以下不代表当前正式版或当前更新行为）
+
 6.9（内部 `6.9.0`）已于 2026-11-13 正式发布，标签 `v6.9`，冻结源码 `65cf664da8e342a1b5114761faf45a9aab01d8df`，仅 Windows x64：修复维护期间退出与更新安装、分集档案缩短、Ctrl+K 悬停导航和搜索等待来源问题。状态、验证与限制见 [发行记录](docs/release-6.9.md)，用户更新说明见 [更新记录](docs/releases/release-notes.md)。6.8 已发布记录见 [6.8](docs/release-6.8.md)。
 
 6.7（内部 `6.7.0`）已正式发布，标签 `v6.7`。修复下载目录误识别、退出保存安全、播放卡顿恢复与切集首帧保护，以及 Ctrl+K 搜索；仅发布和维护 Windows x64，唯一对外安装资产为 NSIS 安装 EXE。应用内更新仅自动提醒并打开 GitHub 下载页。发行、验证及限制见 `docs/release-6.7.md`。
@@ -76,16 +99,16 @@
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
-web
+multi-platform（当前正式支持 Windows x64；长期覆盖 Windows、Linux、macOS、Android、iOS/iPadOS、TV、HarmonyOS、Android Automotive、Web/PWA、Docker/NAS；智能手表不开发）
 
 ## Product Purpose
-面向桌面使用者的短剧浏览、搜索、在线播放与本地下载应用。Electron 承载 React 界面，支持 M 系列 Mac、Intel Mac 与 Windows x64。
+面向多端使用者的短剧浏览、搜索、在线播放、下载与跨设备同步产品。桌面端由 Electron 承载 React 界面（当前仅 Windows x64 正式发行），移动、平板、电视、车载、Web/PWA 与私有部署按路线图分期建设；所有平台共享业务模型、数据协议与设计规范，界面按设备形态适配。
 
 ## Capabilities and Constraints
-提供三来源分类浏览与搜索、当天新剧补搜、红果热播榜及链接或剧集 ID 解析、选集下载、队列管理、重试、合并导出、播放续看、后续两集预取、系统画中画、全屏与主窗口小窗、观看记录、追剧提醒、横竖布局、两种画面模式、缓存清理、网络代理和软件更新提醒。剧集与播放数据来自实际服务，不提供模拟片单或假播放。不改变现有 API 与存储格式，不引入 UI 依赖。
+当前 Windows 桌面版提供三来源分类浏览与搜索、当天新剧补搜、红果热播榜及链接或剧集 ID 解析、选集下载、队列管理、重试、合并导出、播放续看、后续两集预取、系统画中画、全屏与主窗口小窗、观看记录、追剧提醒、横竖布局、两种画面模式、缓存清理、网络代理和软件更新提醒；剧集与播放数据来自实际服务，不提供模拟片单或假播放。后续跨平台统一账号/同步/播放/下载/设置语义；当前不改变现有 API 与存储格式，不引入 UI 依赖。平台状态严格按支持矩阵记录，可编译/可安装不等于正式支持。
 
 ## Brand Commitments
-产品名称为「红果短剧」；下载是功能模块。成熟 macOS 影音应用方向：浅暖中性底色、深炭文字、克制红色重点、明确字级和留白。对用户说明作用，不用内部解密技术作为广告。
+产品名称为「红果短剧」；下载是功能模块。所有平台保持统一品牌与 RED CINEMA 语义令牌；桌面端为成熟影音应用方向：浅暖中性底色、深炭文字、克制红色重点、明确字级和留白。对用户说明作用，不用内部解密技术作为广告。
 
 ## Product Principles
-内容优先；常用操作直接可达；高风险删除明确确认；网络失败提供恢复路径；所有核心操作支持键盘。
+内容优先；常用操作直接可达；高风险删除明确确认；网络失败提供恢复路径；所有核心操作支持键盘；平台能力按实际验收发布，智能手表不开发。

@@ -1,4 +1,8 @@
-# 红果短剧 Modern Cinema 升级实施计划（阶段一：审计与规划）
+# 红果短剧 Modern Cinema 升级计划与 S3 跨平台约束
+
+> 现行索引（2026-12-28）：正式版仍为 `v6.53`；S2.1/S2.2 已实现，历史验收原文保留在第 12/13 节。`v6.54` 已冻结但 Windows 候选失败、未发布，当前准备 `6.55.0` 候选，不能提前写已发行。源码审计快照为 `a865fd8`。**第 14 节是 S3 当前规划与硬门槛，尚未开始全页面重写；第 0/1/4/8–11 节保留阶段一历史记录，不代表当前未完成项或最新实测。** 架构/Sync/平台选择分别以 [跨平台架构](cross-platform-architecture.md)、[路线图](platform-roadmap.md)、[支持矩阵](platform-support-matrix.md) 为单一规范。
+
+## 阶段一原始记录（历史，2026-12-27）
 
 - 编制日期：2026-12-27
 - 基线提交：`42c5fbc`（`main`，与 `origin/main` 一致）
@@ -94,56 +98,21 @@
 
 ---
 
-## 2. 目标架构（阶段四蓝本）
+## 2. 现行目标架构索引（取代阶段一蓝本）
 
-### 2.1 分层
+目标边界以 [cross-platform-architecture.md 第 2/3/8 节](cross-platform-architecture.md) 与本文第 14 节为准：`src/core` 纯规则、`src/services` 契约/Hook、`src/platform/electron` 桥适配，均为按需增量建设目标，当前尚无这些目标分层。`src/ui`、独立详情与路由表已由 S2 实现，不重复宣称不存在。
 
-```text
-renderer/features/*      页面与交互（按 9 大页面域组织）
-renderer/ui/*            统一设计系统组件（唯一实现）
-preload/*                受信桥（保持现有 API，新增命名空间按模块追加）
-ipc/contract/*           通道注册表 + 入参/出参校验 + 错误码
-services/*               业务服务（纯逻辑优先，可注入依赖）
-platform/*               平台适配层（fs/secret/player/updater/windowing/notify）
-data/*                   存储、迁移、同步状态（不污染 data.json 结构）
-```
+页面/组件（含 `App.jsx`）不得直接访问 Electron/Node；只有 `src/main.jsx` 可 composition 导入具体适配器并注入，入口本身无桥/Node 豁免。旧主进程/`preload.js`/IPC 返回值保持原样，由 Electron 适配器包装，**S3 不新增通道命名规范或在 preload 中重写旧协议**。
 
-### 2.2 服务划分与现有代码归属
-
-| 服务 | 承接现有模块 | 拆分方式 |
-|---|---|---|
-| 内容服务 `content-service` | `hongguo.js`、`hongguo-search.js`、`hongguo-app-*`、`catalog.js`、`series-search.js`、`public-details.js` | 先抽 façade，再按搜索/目录/详情/排行分文件 |
-| 播放服务 `playback-service` | `playback-manager.js`、`playback-v5.js`、`playback-profiles.js`、`playback-signature.js`、`playback-device.js`、`official-web-playback.js`、`media-access.js`、`hls-media.js`、`app-source.js` | **只搬调用关系，不改算法与常量**；`Player.jsx` 内核保持原样 |
-| 下载服务 `download-service` | `main.js` 下载队列段、`download-quality.js`、`download-queue-health.js`、`download-error.js`、`merge-*` | 队列状态机独立成模块，IPC 不变 |
-| 来源适配 `source-service` | `custom-source.js`、`media-sources.js`、`xifan.js`、采集源 | 统一 `SourceAdapter` 接口（分类/搜索/详情/分集/取流能力声明） |
-| 用户数据 `userdata-service` | `store.js`、`portable-data.js`、`account-session.js`、`account-web-login.js` | 存储不动，外包一层 repository |
-| 观看历史 `history-service` | `watch-history.js`、`historyGroups.mjs` | 读写与分组分离 |
-| 追剧服务 `follow-service` | 现日历与收藏片段 | **新建**，落在 `data.json` 旁挂文件或 `settings` 下新增字段（走迁移） |
-| 文件管理 `files-service` | `nas-export.js`、`text-export.js`、`web-media-guard.js`、删除边界逻辑 | 统一路径身份校验 |
-| 更新服务 `update-service` | `app-update*.js`、`release-notes.js` | 原样搬迁 |
-| 平台适配 `platform/*` | 现有 `process.platform` 分支、窗口、托盘、DPI | 按平台能力声明，见第 6 节 |
-
-### 2.3 IPC 与错误规范（新增部分）
-
-- 通道命名：`<domain>:<action>`（保留旧连字符通道为别名，不删除）。
-- 统一返回包：成功 `{ ok: true, data }`；失败 `{ ok: false, code, message, detail? }`；旧通道继续返回原结构，由 preload 适配。
-- 错误码表集中在 `ipc/contract/errors.js`，与现有中文用户提示解耦。
-- 日志：主进程统一 `platform/log`，字段脱敏（沿用 `diagnostics.js` 规则：不落密码、媒体签名地址、本地绝对路径）。
-- 生命周期：每个服务暴露 `init(ctx)` / `dispose()`，注册表统一回收；渲染层页面卸载对应释放订阅。
+唯一成功信封：`{ ok: true, data }`；唯一失败信封：`{ ok: false, error: { code, message, retryable, details?, source? } }`。取消同属失败信封，`code: 'CANCELLED'`、用户安全文案与 `retryable: false` 必填；不透传内部异常。旧 `{success}`/裸值/异常在适配器映射，订阅返回退订函数，已执行主进程副作用不承诺可撤销。
 
 ---
 
-## 3. 数据兼容与迁移方案
+## 3. 数据兼容与迁移边界（现行）
 
-**硬约束：`data.json` 已有字段名、类型、语义一律不改；只做加法。**
+S3 不改变 `data.json`、下载任务、账号密文、更新清单的字段与语义，不直接给旧文件写入 schema/Sync 元数据。目标模型的版本字段、缺省值、映射与序列化夹具先定义；实际 schema 迁移、旁挂同步文件及双读双写需另设批准门，不能把本节当作已获准迁移。
 
-1. 引入 `schemaVersion`（缺省视为 1），写在 `data.json` 内。
-2. 迁移器 `data/migrations/<n>.js`，单向、幂等、只增键；启动时按序执行。
-3. 迁移前强制：写入 `data.json.bak` 镜像 → 复制 `data.json.pre-migrate-v<n>` → 校验 → 原子替换。
-4. 任何迁移失败：保留原文件、暂停保存、沿用现有错误通道提示，不静默降级。
-5. 多端同步状态放独立文件 `sync-state.json`（设备 ID、各实体 `rev`、墓碑、待推送队列），不写入 `data.json`。
-6. 便携版、账号加密文件、代理密码密文格式保持现状，不做迁移。
-7. 禁止：直接从持久化对象删键、改类型、改数组元素结构；如需替换，新增字段并保留旧字段双读双写至下一个大版本。
+迁移必须单向/幂等、原子提交，保留原文件、有效 `.bak` 与迁移前快照；失败暂停保存并可回退，不覆盖唯一资料。产品版本、存储 schema、核心协议、Sync 协议分别管理；新格式旧客户端不能安全写入时阻止降级写入，不把未知字段丢掉。完整规则见架构第 4.4 节。
 
 ---
 
@@ -189,35 +158,19 @@ data/*                   存储、迁移、同步状态（不污染 data.json �
 
 ---
 
-## 5. 多端同步协议 v1（设计稿，未实施）
+## 5. HongGuo Sync 规范索引（v0 设计，未实施）
 
-- 实体：`favorites`、`follows`、`watch_history`、`playback_progress`、`preferences`、`devices`。
-- 设备身份：首次启动生成 `deviceId`（UUID v4），存 `sync-state.json`，不写入 `data.json`。
-- 记录结构：`{ entity, id, fields, rev, updatedAt, deleted?, deviceId }`；删除写墓碑，不物理删。
-- 冲突：同一记录按 `updatedAt`（Lamport 计数兜底）比较，时间相同按 `rev`，再相同保留双方并标记冲突待用户处理。
-- 离线：本地先行，`sync-state.json` 记录待推送队列；联网增量拉取/推送，失败按指数退避。
-- 凭据：同步令牌走系统安全存储（`safeStorage` / Keychain / Android Keystore），不进日志与导出。
-- 下载文件本身不参与同步，仅同步元数据与观看进度。
+唯一规范为 [cross-platform-architecture.md 第 4 节](cross-platform-architecture.md)：稳定实体键/操作幂等键、基线与服务端游标、墓碑双条件回收及过期快照重基、进度 reset 代际优先顺序、账户队列隔离、安全存储失败降级、N/N-1 主版本兼容。不同步媒体本体/路径/签名地址，不用官方 Cookie 当 Sync 凭据。
+
+P3–P9 先完成本地能力和 Sync 契约预留，P10 再启用服务与引擎并逐端补验收；本节不再维护第二套 `rev/Lamport` 或明文设备 ID 文件规则。
 
 ---
 
-## 6. 多平台适配策略
+## 6. 多平台规范索引（取代阶段一简表）
 
-| 平台 | 形态 | 适配要点 |
-|---|---|---|
-| Windows 10/11 | 现有 Electron 主战场 | 保持现状，签名缺口单独跟踪 |
-| Linux | Electron | 文件对话框、托盘、Wayland 解码、密钥环需适配 |
-| macOS Intel / Apple Silicon | Electron | 恢复签名与公证链，Keychain 替代 safeStorage 细节 |
-| Android 手机 / 平板 / 折叠屏 | 新客户端 | Media3 播放、触控手势、后台下载、分屏与折叠态布局 |
-| iOS / iPadOS | 新客户端 | 独立架构，AVPlayer，多窗口布局 |
-| Android TV / Fire TV | 新客户端 | 遥控器 D-Pad 焦点引擎、10-foot UI、Leanback 启动器 |
-| Android Automotive | 新客户端 | 驾驶态最小化布局、语音优先 |
-| Apple TV | 新客户端 | tvOS Focus Engine，顶部悬停式导航 |
-| HarmonyOS | 新客户端 | ArkUI + 分布式能力适配 |
-| Web / PWA | 能力降级 | 仅浏览与资料管理，下载/播放受浏览器限制 |
-| Docker / NAS | 无头服务 | 队列与取源服务化，无桌面窗口 |
+平台范围、P0–P10 顺序及退出条件以 [platform-roadmap.md](platform-roadmap.md) 为准；真实支持状态以 [platform-support-matrix.md](platform-support-matrix.md) 为准；技术候选/适配端口/官方依据见 [cross-platform-architecture.md 第 5/6/10 节](cross-platform-architecture.md)。Windows 保留 Electron + React，其余平台不强制统一语言/UI。
 
-统一原则：共享业务规则与数据协议，各平台只实现 `platform/*` 适配层，不缩放桌面 UI。**智能手表不纳入任何版本。**
+覆盖 Windows 10/11、Linux Ubuntu/Debian/Fedora/Arch 等、macOS Intel/Apple Silicon、Android 手机/平板/折叠屏、iPhone/iPad、HarmonyOS 按版本、Android TV/Google TV/Fire TV/Apple TV、Android Automotive、Web/PWA、Docker/NAS；智能手表不开发。TV 有独立 10 英尺首页与焦点系统；车载按 OEM/类别/审核评估驻车视频并严格执行 UX 限制；Web 保留浏览/按能力播放/未来同步，不能缩成“仅资料管理”；移动/服务端有各自安全存储与生命周期。框架原型通过前均为候选，不把框架支持冒充本产品支持。
 
 ---
 
@@ -227,11 +180,11 @@ data/*                   存储、迁移、同步状态（不污染 data.json �
 |---|---|---|---|
 | S1 审计与计划 | 本文档 + 可复现基线 | 807 单测 + 124 平台检查 + 构建通过 | **已完成** |
 | S2 回归基线与设计系统 | S2.1：token 语义层 + 12 个基础组件 + 路由表 + 独立详情页；S2.2：首页、发现和详情接入与真实窗口验收 | 旧页面回归全绿 + 浅/深两套主题验证 | S2.2 已完成；其他页面接入归后续S3，详见第13节 |
-| S3 逐页面重构 | 九大页面域 + 独立详情页 | 每页重构后跑对应检查并人工核对交互 | 未开始 |
-| S4 业务架构与平台接口 | 服务层拆分 + IPC 规范 + 迁移框架 | 旧 IPC 别名全保留，807 项回归不降 | 未开始 |
-| S5 多平台客户端 | Android/iOS/TV/Web/Docker 等 | 每平台独立发行记录 | 未开始 |
-| S6 多端同步与统一发布 | `sync-state` 落地 + 同步端点 | 冲突/离线用例通过 | 未开始 |
-| S7 构建与真实验收 | 安装、实播、扫描、设备实测 | 真实安装版逐集实播通过 | 未开始 |
+| S3 逐页面重构 | 既有九大页面域增量改造（详情已存在）+ 服务/纯模型按需包装，详见第14节 | 新改文件零平台违规；每页对应测试/真实交互验收 | 全页面重构未开始；静态边界门禁已建立并接入`npm test` |
+| S4 业务架构深拆（历史编号） | 原蓝本后续深拆，不阻碍 S3 先按服务边界包装现有 IPC；不一次性搬迁主进程 | 另立范围与兼容迁移批准门，不能用 S4 未开始豁免 S3 | 未开始 |
+| S5 多平台客户端（历史编号） | 执行 P1–P9，不跳过 Linux/macOS/TV/鸿蒙/车载 | 每平台按支持矩阵逐级证据，不以 Sync 尚未完成阻塞本地首版 | 未开始 |
+| S6 多端同步（历史编号） | 对应 P10；以架构第4节为唯一规范 | 冲突/离线/安全/兼容及逐端同步验收 | 未开始 |
+| S7 构建与真实验收（历史编号） | 每阶段均执行本阶段门禁，不推迟到最后才验收 | 候选/安装/实播按层级分别登记 | 持续；不能覆盖第12/13节的已完成证据 |
 
 ---
 
@@ -431,3 +384,98 @@ data/*                   存储、迁移、同步状态（不污染 data.json �
 - 已发出的 `playSeries` IPC 由主进程直接导航；组件可阻止后续重试/本地回调，不能宣称撤销已执行的主进程副作用。
 - 页面公开数据/目录取决于真实上游响应，不能从一个剧集或一次首帧推广全平台可播；未给没有接口的数据补造字段。
 - 真实安装器隔离安装、重装、6.53→6.54安装器升级与旧版应用内更新均按发行CI单独登记，尚不能由本节源码GUI结果代替。
+
+---
+
+## 14. S3：Windows 全页面重构与跨平台硬约束（现行基准）
+
+更新时间：2026-12-28。S2.1/S2.2 历史验收保留在第12/13节；本节融合原 S3 草稿，取代旧架构/Sync/平台简表的并行规范。正式仍6.53，当前准备6.55候选；S3全页面重写未开始；边界守卫已落地（扫描77文件、冻结38旧文件、26项规则自测）。`src/core`/`src/services`/`src/platform/electron` 仍是按需建设目标，不冒称已实现。
+
+### 14.1 目标、范围与不变量
+
+S3 在保留 Windows x64 功能、数据、安全与更新链路的前提下，将现有 RED CINEMA/Modern Cinema 增量统一为内容优先、层级清晰、浏览播放顺畅、状态一致、键盘可达、浅深主题与窄窗口稳定的现代影院工作台。S2 的12个 `src/ui` 基础组件、独立详情、路由表与首页/发现接入继续复用，不重造第二套组件，也不写详情页不存在。
+
+范围：发现/片单/搜索/详情/播放器/下载/NAS/剧库/记录/日历/账号/设置/更新/诊断/弹窗；共享壳层、语义令牌、服务契约、纯模型、焦点和错误状态；每个工作包配契约/单元/行为与视觉验收。
+
+明确不做：其他平台客户端、一次性主进程拆分、桌面技术栈替换、新UI框架依赖、取源算法/授权/签名/播放画像改变。现有 `preload.js`/IPC、`data.json`/会话/任务语义、NSIS/更新链、安全校验保持；新增持久化字段与迁移另设批准门，不能顺手改格式。S3不实现移动/TV/车载布局，不改变其他平台“未开始”。
+
+### 14.2 当前页面与组件工作包
+
+以 `a865fd8` 源码及S2.2截图/行为证据建新基线，不直接复用6.30旧结论；缺失的真实状态截图补齐，不能用加载图当成功图。
+
+| 工作包 | 现有落点 | S3目标与验收 |
+| --- | --- | --- |
+| 壳层与全局反馈 | `App`、`TitleBar`、`PageMenu`、`CommandPalette`、`SplashScreen`、`ErrorBoundary`、窗口Hooks | 统一侧栏/标题栏/命令面板/弹层/反馈；全部入口可达；窄窗/多显示器/缩放/快捷键/关闭到托盘/老板键/小窗不变 |
+| 发现、片单与详情 | `Home`、`Browse`、`SeriesDetail`、`DramaFeed`、`RandomDrama`、`SeasonSwitcher`、`SequelFinder`、来源组件 | 复用S2组件和独立详情；海报/内容密度、来源标识、返回来源、缓存/分类/榜单/分页/补搜/锁定状态、取消与晚到响应回归；没有真实推荐接口就不造推荐 |
+| 搜索、下载与NAS | `SearchPanel`、`HongguoDownload`、`DownloadManager`、`NasDownload` | 搜索→详情→选集→下载收敛；多源去重/排序/分页/补搜；剧→集段→分集分组、批量停止/重试/删除/合并/NAS语义不改 |
+| 播放器及周边 | `Player`、`PlayerControls`、`CastPanel`、弹幕、`VideoEnhancement`、`PlaybackDiagnostics` | 画面优先、控件克制；切集/首帧/续播/倍速/全屏/PiP/DLNA/弹幕/兼容转码/选集分隔条回归，不改播放与取源内核 |
+| 剧库、记录、日历与账号 | 本地剧库视图、`WatchHistory`、`ReleaseCalendar`、`CommunityPanel`、`AccountManagement` | 收藏/追剧/已看/日历/官方记录来源清楚；批量移除只删记录；账号扫码/登出/进度授权边界不变 |
+| 设置、更新与诊断 | `Settings`及外观/更新/老板键/快捷键子页、`AppUpdateNotice`、`ReleaseNotesList` | 设置搜索/分组/危险确认、键白名单/代理回滚/主题缩放/更新边界回归；诊断不泄露Cookie/凭据/签名媒体地址/本地路径 |
+
+### 14.3 新建与改造文件的合并硬门槛
+
+以下对页面、组件、Hook、helpers、纯模型、入口和传递依赖同样生效，不以扩展名/文件名躲避；旧违规仅可按14.4冻结，不存在“全仓净减少即可”的豁免。
+
+| 编号 | 约束 | 验证 |
+| --- | --- | --- |
+| R1 业务归属 | UI只渲染、持有交互状态、派发意图；来源规则、播放/下载状态机、同步冲突、更新判断在纯模型/core或服务用例，不维护第二套持久化真相 | 评审+纯规则单测；静态扫描不能证明业务已解耦 |
+| R2 无Node依赖 | 前端不导入Node内置模块（含`node:`）、Electron；不使用`require`、`process`、`Buffer`、`__dirname`等；系统能力调服务；core无DOM/window/localStorage副作用 | 边界守卫+浏览器可运行/纯函数测试，追踪本地传递依赖 |
+| R3 无直接桥 | 仅`src/platform/electron/`可访问`window.electronAPI`/IPC；不得用别名、解构、globalThis、计算属性、window.require或另造全局桥规避 | 守卫违规列表+冻结SHA-256；新增/改造文件零违规 |
+| R4 服务边界 | 页面只消费AppServices契约与共享模型；Electron适配器仅传输/映射；`src/main.jsx`仅composition导入并注入，`App.jsx`无特权；core/services不导具体平台或其重导出 | 假服务注入页面测试+契约依赖检查；纯契约目录仍扫描Node/桥 |
+| R5 数据模型 | 统一Series/Episode/DownloadTask/PlaybackProgress/UserSettings等DTO与字符串ID，模型可序列化、缺省兼容，平台路径为不透明句柄 | 序列化往返/长ID/缺字段测试；不把原始路径、凭据放入UI业务状态或同步载荷；允许脱敏展示路径与任务字节摘要 |
+| R6 令牌 | 优先复用`src/ui`、`src/ui/tokens.css`的`--mc-*`别名与`src/index.css`语义令牌；浅/深同时定义、对比度达标，间距/圆角/阴影不另造字面量 | 主题/布局守卫+CSS评审；既有玻璃字面量特例须登记，`.input-field`不用background简写，不叠双焦点描边 |
+| R7 错误 | 统一`{ok:false,error:{code,message,retryable}}`，可加脱敏details/source；UI按码呈现用户文案和重试/取消/设置，CANCELLED不弹普通错误 | 成功/业务失败/取消/权限/能力缺失测试；禁止透传异常message/stack/URL/Cookie |
+| R8 接口 | DTO/方法/事件/取消requestId/幂等/能力查询统一；订阅返回退订，卸载退订与忽略晚到结果；AbortSignal仅本地，不裸序列化过IPC | 每域契约测试；不以取消承诺撤销已执行主进程副作用；不新增私有storage key/隐式JSON字符串透传 |
+| R9 可访问性 | 全键盘路径、焦点可见/陷阱/归还、图标名称、拖拽键盘替代、reduced-motion；关键操作不只hover可见 | 专项键盘/焦点与真实窗口测试，不以静态守卫代替 |
+| R10 安全与隐私 | CSP/contextIsolation、IPC sender/frame、外链白名单、路径归属、诊断脱敏不弱化；服务复用既有校验 | 安全专项；无eval/远程脚本/未校验外部URL，秘密不进日志/renderer持久化 |
+
+### 14.4 渐进实施与边界守卫
+
+- 目标目录按S3实际需要建立：`src/core/`纯模型/选择器/规则/错误码/迁移函数；`src/services/`契约/Hook/业务用例；`src/platform/electron/`包装旧桥；`src/platform/contracts/`、`types/`、`interfaces/`仅纯契约。不整体搬main.js，不把业务逻辑塞入适配器。
+- `scripts/check-platform-boundaries.cjs`与`scripts/platform-boundary-baseline.json`为本轮新增静态门禁。扫描`src`非native/store/测试的JS/JSX/MJS/CJS/TS/TSX（含ui/pages/helpers/core/services、未挂载页面）并追踪本地间接依赖；main/preload/native/store仅按既有主进程边界保留，不是前端绕行目录。实测扫描77文件、冻结38个既有违规文件；规则用esbuild解析并追踪类型导入，26项正反/CRLF/依赖/别名自测通过；新增文件与改动旧文件均实测会被拦截。
+- baseline冻结既有违规文件SHA-256及违规清单。**只有字节未修改旧文件可暂留；任何新建、移动改名、改造文件必须零违规**，不能通过删一处加一处净零、改行号/别名/搬helper绕过。删除违规后的干净文件可移出清单；不得自动重生成baseline“认领”新违规。基线变更须显式评审与迁移证据。
+- `src/main.jsx`仅可导入具体适配器用于composition，不豁免自身Node/桥；`App.jsx`与其他组件相同。纯契约目录仍禁Node/桥，跨层重导出按依赖图追踪。静态分析有局限，生成代码/动态路径等不能当成绕行许可，需人工评审。
+- 当前源码统计：main6588行、preload302行/147顶层方法或订阅器、114个IPC注册；前端34文件引用window.electronAPI、静态具名点调用128方法；组件纯mjs11个。统计范围见架构1.1，别名/动态调用以实际迁移清单补齐，不能用“128映射完”冒充穷尽。
+- 旧组件未触碰时不批量改写；触碰某页前先批准该工作包范围与不变量，再将该文件全部数据访问经服务接入，不允许用“只改样式”继承违规。必要时先做独立适配提交再改页；不删除/放宽既有测试。
+
+### 14.5 服务契约与设计方向
+
+服务域统一`catalog/search/playback/downloads/library/account/settings/update/diagnostics/system`，`sync`仅P10启用；能力不足返回明确不支持，不返回假成功。成功`{ok:true,data}`；失败`{ok:false,error:{code,message,retryable,details?,source?}}`；取消码CANCELLED、用户安全文案、retryable=false。页面不导适配器，测试以props/假服务完全驱动；事件用稳定名称和纯DTO，返回off并在卸载调用。
+
+视觉延续S2暖中性底/深炭文字/克制红重点，浅深语义令牌、内容层级、状态色、媒体遮罩/焦点一致。窄窗优先保证可达可读，桌面保留标题栏/侧栏/多栏/缩放；播放画面优先、控件/选集/分隔条位置稳定。加载/空/失败/取消/离线/代理/权限/能力不支持都有恢复动作；不造片单、假成功或不存在推荐。短轻动效且可降级；令牌按语义命名，但不提前实现移动/TV布局。
+
+### 14.6 S3工作阶段与退出条件
+
+| 阶段 | 交付 | 退出条件 |
+| --- | --- | --- |
+| S3.0 基线与契约 | 承接S2.2页面/截图/行为，补齐状态；静态边界门禁/冻结清单；core/服务/适配映射与错误码清单 | 静态门禁及正反例可运行；新改零违规；契约实现仍未完成项显式列出；范围评审 |
+| S3.1 设计系统与壳层 | 复用12基础组件；按13.6先评估已有Modal/Sheet/菜单/Toast，不重造；标题栏/侧栏/页面框架 | 浅深/窄窗/缩放、键盘/焦点、窗口集成与快捷键不回归 |
+| S3.2 发现、片单与详情 | 对已接入S2页做服务化及剩余片单/来源视图 | 真接口/缓存/分页/取消/锁定/返回来源一致，失败可恢复 |
+| S3.3 搜索、下载与NAS | 搜索筛选/详情下载/三级任务/批量/NAS | 多来源/排序/补搜/任务状态/重试/删除/合并/路径归属回归 |
+| S3.4 播放器与周边 | 播放区/控件/选集/分隔条/弹幕/投屏/PiP/诊断 | 首帧/切集/续播/全屏/PiP/兼容模式专项，主进程媒体/取源协议不改 |
+| S3.5 剧库、记录与账号 | 收藏/追剧/日历/记录/社区/账号 | 历史分组/批量/提醒/官方账号进度来源边界不变 |
+| S3.6 设置、更新与诊断 | 设置导航/搜索/危险确认/子页/更新/诊断 | 设置校验/代理回滚/主题缩放/更新与安全边界回归 |
+| S3.7 回归与候选 | 全页视觉/键盘/长列表性能/Windows候选 | 既有测试全保留；新检查通过；真实安装/重装/上一正式版升级按层分别验收；未验收项明示 |
+
+不作日期承诺；后一页面不得绕过服务边界抢写业务。P0只建立边界并保Windows；深拆与非桌面客户端按路线图另立项。
+
+### 14.7 验证与每页完成定义
+
+6.53的807单元+124平台检查是历史基线；S2.2已记录839+128、47 GUI与6播放检查见第13节，均不是本轮重跑。当前候选实际结果另附回执，测试数量可新增但不能删断言/跳过现有测试来达标。
+
+必须执行：`npm test`、生产构建、`node scripts/check-platform-boundaries.cjs`及其负例；服务每域成功/业务失败/取消/退订/晚到响应映射；模型序列化/缺省/旧数据/长ID；令牌/布局/安全守卫。业务归属、Token/a11y必须专项评审测试，静态门禁不能代替。真实窗口覆盖浅深、窄窗、缩放、键盘焦点/弹层和关键页面状态，截图与日志绑定提交/环境；Windows候选安装/重装/升级、实播与Win10实机各自登记，不借源码GUI或共用资产冒充。
+
+每页/组件完成：数据走服务、无Node/桥/传递依赖违规；新增规则有纯模型测试；语义令牌与浅深/窄窗/缩放通过；加载/空/失败/取消/权限/不支持齐全；键盘/焦点/名称/降级动效正确；原功能/数据/更新/安全不回归。影响平台能力或共享契约时同提交更新架构/矩阵/Sync设计；否则不借UI重构升级其他平台状态。
+
+### 14.8 风险、阶段依赖与范围保护
+
+| 风险 | 应对 |
+| --- | --- |
+| 重构播放/下载高频链路回归 | 工作包前锁定行为/数据基线，先包装旧IPC，不同时改主进程；专项与真实分集抽查 |
+| 服务层成为第二main或绕行helper | core承载纯规则、适配器仅映射；守卫含间接依赖，人工审查业务归属 |
+| 冻结清单被自动刷新掩盖新增违规 | SHA-256+违规双锁；未改旧文件才可留，改造零违规；变更基线需评审，不以净数抵消 |
+| Token/焦点/输入背景漂移 | 复用S2语义别名与现有守卫，浅深实际窗口及a11y专项 |
+| 计划覆盖历史或声称候选已发布 | 第12/13节保持原验收与边界；本节只写S3现行计划，正式/源码/目标分开 |
+| 平台或同步范围蔓延 | P1–P10按阶段门，P3–P9预留Sync但不依赖其发布，P10后逐端启用；只规划不跨平台重写 |
+
+S3产物是Linux/macOS桌面和Web等后续平台的前置资产，不是支持证明。iOS不可复用Node/任意子进程但可另评估FFmpeg库；TV用专用焦点/首页；AAOS按驻车视频类别及UX限制；HarmonyOS按系统版本及候选工具链独立评估。所有平台继续共享模型/协议/错误/品牌，而非同一UI或二进制；智能手表不开发。

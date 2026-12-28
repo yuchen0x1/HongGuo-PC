@@ -1,0 +1,327 @@
+{
+  "version": 1,
+  "rulesVersion": 1,
+  "policy": "Frozen legacy debt only: exact file path + SHA256(UTF-8 source with CRLF normalized to LF) + canonical violations. No automatic refresh; changed/new files must have zero violations.",
+  "files": {
+    "src/App.jsx": {
+      "sha256": "4288d6de293cd367fbb0088d47cd8b34cd3c3a9bd515c51e4403489a67897ad0",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/AccountManagement.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/AppUpdateNotice.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/AppearanceSettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/BossKeySettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Browse.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/BuiltinSources.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CastPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommandPalette.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommentDanmaku.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommunityPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CustomSources.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/DownloadManager.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/DramaFeed.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Home.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/HongguoDownload.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/NasDownload.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/OfficialDanmaku.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/PlaybackDiagnostics.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Player.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/RandomDrama.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/ReleaseCalendar.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/ReleaseNotesList.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SearchPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SeasonSwitcher.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SequelFinder.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SeriesDetail.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Settings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/TitleBar.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/UpdateCheckSettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/WatchHistory.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI",
+        "dependency:src/components/useStealthWindow.js:bridge-access:window.electronAPI",
+        "dependency:src/i18n.js:bridge-access:globalThis.electronAPI"
+      ]
+    },
+    "src/components/AccountManagement.jsx": {
+      "sha256": "dd57b384aa3f2773f7b8531f1f99f4d47828f91ebfd07a91561d40f0b17f626d",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/AppearanceSettings.jsx": {
+      "sha256": "89c5492091d1e5d535cbe32edf0cbac331e367271c0eb38ea62f63cd64a9ee31",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/AppUpdateNotice.jsx": {
+      "sha256": "e083b75db511533d9dd670ff4e6b371e3cdba81244d846ac9a538a03c7c0cceb",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/BossKeySettings.jsx": {
+      "sha256": "6974a1eafce4b84f5f5d8d3b45d71ac366530a9c5b76b0a7d750aaa5de3c8921",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/Browse.jsx": {
+      "sha256": "f986b2436ffb6ca5b1117c1707bcdc04af0d781c97ed0bec418fe670cf483f8a",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/SeasonSwitcher.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/BuiltinSources.jsx": {
+      "sha256": "2169acad94af38ae720346471e3eb8abe3f53b2ea86bc5d9fb57beaec418fb3f",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/CastPanel.jsx": {
+      "sha256": "18e094d3a3caacf6924f77b72cf690ba4030cf65b02c5195bb6e9cd39631a689",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/CommandPalette.jsx": {
+      "sha256": "1f330cc31ea4a09266c776bdac3405bbd431f9b6b7a67a043a15ca005531f212",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/CommentDanmaku.jsx": {
+      "sha256": "3e6f26e8116dfd89d1f1e20b5d3127b44755f9616f8baec11c2c2bddf81ec28e",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/CommunityPanel.jsx": {
+      "sha256": "c70d69cf3d10c3b9711420452dfcad46bac1f85cb911a620e4b93ddfce06acbf",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/CustomSources.jsx": {
+      "sha256": "8296f2534180578f899b6bbf7d321c716523a771813f7de80a76af5f2d2d507c",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/DownloadManager.jsx": {
+      "sha256": "f5092fa326d3add1a61cb7bf0edc7f15754248661736a39d99a1651f0725efc2",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/DramaFeed.jsx": {
+      "sha256": "b9ac0bdbb43ea82e4a598dd4df8a1860758c4299c66f8dabe0a578878d299002",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/RandomDrama.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/Home.jsx": {
+      "sha256": "fa50e0248b83893cc965b81e9db50e350694b4b561c50c9069b671cd38be3de9",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/HongguoDownload.jsx": {
+      "sha256": "0d847460c3df54304d3d69e210b9b1018c2009bf36e714e34c7b9eec29fa9183",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/SearchPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SeasonSwitcher.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/NasDownload.jsx": {
+      "sha256": "5a9370ce91cf4a74720acad6e6a90d7e7d989d0b1f2f77430386f46fe2867625",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/OfficialDanmaku.jsx": {
+      "sha256": "cbfc0f6476be8d7220a75317721b61c353cf366b1f732313ad508fd8b3789c9b",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/PlaybackDiagnostics.jsx": {
+      "sha256": "8c15694ed106668ec7e90b57625a174a9eba8187d63395be78f2e4d562534a86",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/Player.jsx": {
+      "sha256": "db4aaa084cfa6dc9dadb0bee51c7bd98fbf2153508b9994079ad9eb14985080f",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/AccountManagement.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CastPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommentDanmaku.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommunityPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/NasDownload.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/OfficialDanmaku.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SequelFinder.jsx:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/PlayerControls.jsx": {
+      "sha256": "ee9e103fb15ecbbcfd2f711b02053cf922f7b7b200b12d665da7cc4f06669eb2",
+      "violations": [
+        "dependency:src/components/CommentDanmaku.jsx:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/RandomDrama.jsx": {
+      "sha256": "0c8ca1b75f82a3f120ab391c28e812ef43538b74b1ee51f45b7beabb4692e940",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/ReleaseCalendar.jsx": {
+      "sha256": "fe0ea40d77f0ac6b126ffa9b9be58251ac6f7c0af8e30d2cf082847b533ce375",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/ReleaseNotesList.jsx": {
+      "sha256": "2de9b0ec0c0fbf69553579e77a2d6c5ce1b5822f34890fbd68e3de9c341ac70a",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/SearchPanel.jsx": {
+      "sha256": "00a453c22a83e8e886f4ecb9acc9b1bfd3447340bb5b2268cebb38dfc8162239",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/SeasonSwitcher.jsx": {
+      "sha256": "5b76c96ec93aacd59a184a9c128322ec1463f7d6d5a01f099c868fe42d92be8c",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/SequelFinder.jsx": {
+      "sha256": "84bc35e123fec2c22b471900f0b5fa8d6d9f4ffe1136733190544fd8b2c2166f",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/SeriesDetail.jsx": {
+      "sha256": "a19483ae6546879bfd270afacf878a97405c307787216c1a324a35879a8d1d64",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/Settings.jsx": {
+      "sha256": "208e6252716ff4f72c0273fc5439f377f5f843284e26169e63e58b65a4923b48",
+      "violations": [
+        "bridge-access:window.electronAPI",
+        "dependency:src/components/AppearanceSettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/BossKeySettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/BuiltinSources.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CustomSources.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/PlaybackDiagnostics.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI",
+        "dependency:src/i18n.js:bridge-access:globalThis.electronAPI"
+      ]
+    },
+    "src/components/ShortcutSettings.jsx": {
+      "sha256": "106800fbd005206b51b010cdb31dd1bc6c7a397a51ac5d7aec5c56b083f01587",
+      "violations": [
+        "dependency:src/components/BossKeySettings.jsx:bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/SplashScreen.jsx": {
+      "sha256": "11f51d2ef2abf0f656a70e50413dcc41fa7763b66a3653554ce2093eabbc4c0f",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/TitleBar.jsx": {
+      "sha256": "630c494941b3955356928a1748cb1946de9ec911fe866c36e84847f3887ee807",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/UpdateCheckSettings.jsx": {
+      "sha256": "720ee00310347d909f6e77f5028acb5817f52da733c8c238f6afb7436716e401",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/useMediaSources.js": {
+      "sha256": "07e0d01f6b661609583973ac649cddb870d54e44c3c0f1cd19cac6716005d43b",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/useStealthWindow.js": {
+      "sha256": "e7e346abfa9517ab9cd0d0b2260cb48be5cf683a6ea3423c0ba70b381e583e3b",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/components/WatchHistory.jsx": {
+      "sha256": "f31ff767d641fb96cbd66d60ffe2623a0c2b7b918b714bef4f706d8392a2d123",
+      "violations": [
+        "bridge-access:window.electronAPI"
+      ]
+    },
+    "src/i18n.js": {
+      "sha256": "294569ede0387f3ed68bbb624d394c45a80f3b703dadafa6dbd486dc2a5e0c90",
+      "violations": [
+        "bridge-access:globalThis.electronAPI"
+      ]
+    },
+    "src/main.jsx": {
+      "sha256": "3283aaaf811e2c2926cc4468b2ad117a830b00ceed7e29683012c81bb9bf3c1a",
+      "violations": [
+        "dependency:src/App.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/AccountManagement.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/AppUpdateNotice.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/AppearanceSettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/BossKeySettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Browse.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/BuiltinSources.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CastPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommandPalette.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommentDanmaku.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CommunityPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/CustomSources.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/DownloadManager.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/DramaFeed.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Home.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/HongguoDownload.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/NasDownload.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/OfficialDanmaku.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/PlaybackDiagnostics.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Player.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/RandomDrama.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/ReleaseCalendar.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/ReleaseNotesList.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SearchPanel.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SeasonSwitcher.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SequelFinder.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SeriesDetail.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/Settings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/SplashScreen.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/TitleBar.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/UpdateCheckSettings.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/WatchHistory.jsx:bridge-access:window.electronAPI",
+        "dependency:src/components/useMediaSources.js:bridge-access:window.electronAPI",
+        "dependency:src/components/useStealthWindow.js:bridge-access:window.electronAPI",
+        "dependency:src/i18n.js:bridge-access:globalThis.electronAPI"
+      ]
+    }
+  }
+}
