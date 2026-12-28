@@ -6,6 +6,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const { DOMParser } = require('@xmldom/xmldom');
 
 const root = path.resolve(__dirname, '..');
@@ -17,6 +18,15 @@ function check(name, fn) {
   checksRun += 1;
   try {
     fn();
+  } catch (error) {
+    failures.push(`${name}: ${error && error.message ? error.message : String(error)}`);
+  }
+}
+
+async function checkAsync(name, fn) {
+  checksRun += 1;
+  try {
+    await fn();
   } catch (error) {
     failures.push(`${name}: ${error && error.message ? error.message : String(error)}`);
   }
@@ -701,24 +711,440 @@ check('no plaintext secrets or signing material under clients/', () => {
   assert(!fs.existsSync(file('clients/harmony/build-profile.json5')) || !/"storePassword"\s*:\s*"[^"]+"/.test(read('clients/harmony/build-profile.json5')), '不得提交签名 storePassword');
 });
 
-// MARK: - 结果输出
+// MARK: - 契约加载与静态断言辅助
 
-const stats = {
-  json: jsonFiles.length,
-  swift: SWIFT_FILES.length,
-  ets: walk(path.join(clientsDir, 'harmony'), (abs) => abs.endsWith('.ets')).length,
-  plist: 1,
-};
-
-if (failures.length > 0) {
-  for (const failure of failures) {
-    console.error(`FAIL ${failure}`);
+function extractBracketBlock(text, startIndex, open = '[', close = ']') {
+  assert(text[startIndex] === open, `期望位置 ${startIndex} 为 ${open}`);
+  let depth = 0;
+  let inString = false;
+  let quote = '';
+  for (let i = startIndex; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) inString = false;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { inString = true; quote = ch; continue; }
+    if (ch === open) depth += 1;
+    else if (ch === close) {
+      depth -= 1;
+      if (depth === 0) return text.slice(startIndex, i + 1);
+    }
   }
-  console.error(`FAIL native-apple-harmony scaffold: ${failures.length} of ${checksRun} checks failed (json=${stats.json}, swift=${stats.swift}, ets=${stats.ets}, plist=${stats.plist})`);
-  console.error('static scaffold check only, not compilation');
-  process.exit(1);
+  throw new Error(`${open}${close} 括号不配对`);
 }
 
-console.log(`PASS native-apple-harmony scaffold: ${checksRun} checks (json=${stats.json}, swift=${stats.swift}, ets=${stats.ets}, plist=${stats.plist}, json5=${walk(path.join(clientsDir, 'harmony'), (abs) => abs.endsWith('.json5')).length})`);
-console.log('PASS note: static scaffold check only, not compilation; Apple/Harmony clients remain 未编译、未安装、未实机验证');
-process.exit(0);
+function extractStringArray(text, label, declRegex) {
+  const match = declRegex.exec(text);
+  assert(match, `找不到数组声明 ${label}`);
+  // 从声明尾部开始找 '['，避免把 Swift "[String]" / ArkTS "string[]" 的类型标注误当数组字面量。
+  const start = text.indexOf('[', match.index + match[0].length);
+  assert(start >= 0, `${label} 缺少 '['`);
+  const block = extractBracketBlock(text, start);
+  return [...block.matchAll(/"([^"]+)"|'([^']+)'/g)].map((m) => m[1] || m[2]);
+}
+
+function assertArrayEqual(actual, expected, label) {
+  assert(JSON.stringify(actual) === JSON.stringify(expected),
+    `${label} 与 JS 共享契约不一致\n  actual:   ${JSON.stringify(actual)}\n  expected: ${JSON.stringify(expected)}`);
+}
+
+function assertContainsAll(text, tokens, label) {
+  for (const token of tokens) {
+    assert(text.includes(token), `${label} 缺少必需片段 ${token}`);
+  }
+}
+
+function readJson(rel) {
+  return JSON.parse(read(rel));
+}
+
+function readFixture(rel) {
+  return readJson(`conformance/sync/${rel}`);
+}
+
+function assertSecureAts(node, trail = 'NSAppTransportSecurity.') {
+  if (!node || typeof node !== 'object') return;
+  for (const [key, value] of Object.entries(node)) {
+    assert(!/ArbitraryLoads|InsecureHTTPLoads/i.test(key) || value !== true,
+      `ATS 不得放开任意明文: ${trail}${key}=${String(value)}`);
+    assertSecureAts(value, `${trail}${key}.`);
+  }
+}
+
+async function importCore(rel) {
+  return import(pathToFileURL(file(rel)).href);
+}
+
+// MARK: - 结果输出
+
+async function main() {
+  const coreSettings = await importCore('src/core/settings.mjs');
+  const coreResult = await importCore('src/core/result.mjs');
+  const coreProtocol = await importCore('src/core/sync/protocol.mjs');
+  const coreConflict = await importCore('src/core/sync/conflict.mjs');
+  const coreVersion = await importCore('src/core/version.mjs');
+  const contract = {
+    settings: coreSettings,
+    result: coreResult,
+    protocol: coreProtocol,
+    conflict: coreConflict,
+    version: coreVersion,
+  };
+
+  const fixtures = {
+    protocol: readFixture('protocol.json'),
+    library: readFixture('library.json'),
+    playbackProgress: readFixture('playback-progress.json'),
+    download: readFixture('download.json'),
+    settings: readFixture('settings.json'),
+    watch: readFixture('watch.json'),
+    resumePointer: readFixture('resume-pointer.json'),
+    device: readFixture('device.json'),
+    manifest: readFixture('manifest.json'),
+    clientQueue: readFixture('client-queue.json'),
+  };
+
+  await checkAsync('contract parity: JS core constants and conformance fixtures are intact', () => {
+    assert(Object.values(contract.result.ERROR_CODES).length === 19, 'ERROR_CODES 应为 19 项');
+    assert(contract.protocol.SYNC_ENTITIES.length === 7, 'SYNC_ENTITIES 应为 7 项');
+    assert(contract.protocol.MAX_FUTURE_SKEW_MS === 5 * 60 * 1000, 'MAX_FUTURE_SKEW_MS 应为 5 分钟');
+    assert(contract.protocol.ENTITY_ID_MAX_LENGTH === 200 && contract.protocol.OP_ID_MAX_LENGTH === 200, 'ID 长度上限应为 200');
+    assert(contract.settings.SETTINGS_SCHEMA_VERSION === 1, 'SETTINGS_SCHEMA_VERSION 应为 1');
+    assertArrayEqual(contract.settings.SYNCABLE_SETTING_KEYS, contract.conflict.SYNCABLE_SETTING_KEYS, 'settings.mjs vs conflict.mjs SYNCABLE_SETTING_KEYS');
+    assertArrayEqual(contract.settings.DEVICE_LOCAL_SETTING_KEYS, contract.conflict.DEVICE_LOCAL_SETTING_KEYS, 'settings.mjs vs conflict.mjs DEVICE_LOCAL_SETTING_KEYS');
+    assert(contract.version.SYNC_PROTOCOL_VERSION === '1.0', 'SYNC_PROTOCOL_VERSION 应为 1.0');
+    assert(fixtures.protocol.rulesVersion === contract.protocol.SYNC_PROTOCOL_RULES_VERSION, 'protocol.json rulesVersion 与 JS 不一致');
+    assert(fixtures.manifest.files.length >= 9, `conformance manifest 文件数异常: ${fixtures.manifest.files.length}`);
+    for (const entry of fixtures.manifest.files) {
+      const name = typeof entry === 'string' ? entry : entry && entry.file;
+      assert(typeof name === 'string' && name.endsWith('.json'), `manifest 条目缺少 .json 文件名: ${JSON.stringify(entry)}`);
+      const rel = `conformance/sync/${name}`;
+      assert(exists(rel), `manifest 声明的夹具缺失 ${rel}`);
+      const parsed = readFixture(name);
+      assert(parsed.conformanceVersion === '1.0' && parsed.protocolVersion === '1.0' && parsed.rulesVersion === '1.0',
+        `${rel} 版本字段不是 1.0`);
+    }
+    assert(fixtures.protocol.normalizeUpdatedAt.length >= 9, 'protocol.json normalizeUpdatedAt 用例不足');
+    assert(fixtures.protocol.compareOps.length >= 6, 'protocol.json compareOps 用例不足');
+    assert(fixtures.protocol.entityIds.length >= 19, 'protocol.json entityIds 用例不足');
+    assert(fixtures.protocol.validateChange.length >= 11, 'protocol.json validateChange 用例不足');
+    assert(fixtures.library.cases.length >= 18 && fixtures.playbackProgress.cases.length >= 18 && fixtures.download.cases.length >= 9,
+      'conformance 关键用例数量不足');
+  });
+
+  await checkAsync('contract parity: Apple & Harmony whitelists, error codes and entity IDs match JS core', () => {
+    const swiftSettings = stripComments(swiftText('clients/apple/Sources/HongGuoCore/SettingsRules.swift'));
+    const swiftSyncRules = stripComments(read('clients/apple/Sources/HongGuoCore/SyncRules.swift'));
+    const swiftRepo = stripComments(swiftText('clients/apple/Apps/iOS/ContentRepository.swift'));
+    const etsSyncRules = stripComments(read('clients/harmony/entry/src/main/ets/model/SyncRules.ets'));
+    const etsErrorCodes = stripComments(read('clients/harmony/entry/src/main/ets/common/ErrorCodes.ets'));
+    const etsRepo = stripComments(read('clients/harmony/entry/src/main/ets/services/ContentRepository.ets'));
+
+    assertArrayEqual(extractStringArray(swiftSettings, 'Swift syncableSettingKeys', /public static let syncableSettingKeys:\s*\[String\]/),
+      contract.settings.SYNCABLE_SETTING_KEYS, 'Swift SettingsRules.syncableSettingKeys');
+    assertArrayEqual(extractStringArray(swiftSettings, 'Swift deviceLocalSettingKeys', /public static let deviceLocalSettingKeys:\s*\[String\]/),
+      contract.settings.DEVICE_LOCAL_SETTING_KEYS, 'Swift SettingsRules.deviceLocalSettingKeys');
+    // Swift SyncRules.entities 由 SyncEntity.allCases 派生，校验 enum cases 与 JS SYNC_ENTITIES 一致。
+    assert(/public static let entities:\s*\[String\]\s*=\s*SyncEntity\.allCases\.map/.test(swiftSyncRules),
+      'Swift SyncRules.entities 必须由 SyncEntity.allCases 派生');
+    const swiftModels = stripComments(swiftText('clients/apple/Sources/HongGuoCore/Models.swift'));
+    const swiftEntityBlock = extractBracketBlock(swiftModels, swiftModels.indexOf('{', swiftModels.indexOf('public enum SyncEntity')), '{', '}');
+    const swiftEntityCases = [...swiftEntityBlock.matchAll(/^\s*case\s+([A-Za-z0-9_]+)/gm)].map((m) => m[1]);
+    assertArrayEqual(swiftEntityCases, contract.protocol.SYNC_ENTITIES, 'Swift SyncEntity cases');
+    assertArrayEqual(extractStringArray(swiftSyncRules, 'Swift SyncRules.syncableSettingKeys', /public static let syncableSettingKeys:\s*\[String\]/),
+      contract.settings.SYNCABLE_SETTING_KEYS, 'Swift SyncRules.syncableSettingKeys');
+    assertArrayEqual(extractStringArray(swiftSyncRules, 'Swift SyncRules.deviceLocalSettingKeys', /public static let deviceLocalSettingKeys:\s*\[String\]/),
+      contract.settings.DEVICE_LOCAL_SETTING_KEYS, 'Swift SyncRules.deviceLocalSettingKeys');
+    assertArrayEqual(extractStringArray(swiftSyncRules, 'Swift SyncRules.downloadAllowedFields', /public static let downloadAllowedFields:\s*\[String\]/),
+      contract.conflict.DOWNLOAD_ALLOWED_FIELDS, 'Swift SyncRules.downloadAllowedFields');
+    assertArrayEqual(extractStringArray(swiftSyncRules, 'Swift SyncRules.downloadForbiddenFields', /public static let downloadForbiddenFields:\s*\[String\]/),
+      contract.conflict.DOWNLOAD_FORBIDDEN_FIELDS, 'Swift SyncRules.downloadForbiddenFields');
+
+    assertArrayEqual(extractStringArray(etsSyncRules, 'ArkTS SYNC_ENTITIES', /export const SYNC_ENTITIES:\s*string\[\]/),
+      contract.protocol.SYNC_ENTITIES, 'ArkTS SYNC_ENTITIES');
+    assertArrayEqual(extractStringArray(etsSyncRules, 'ArkTS SYNCABLE_SETTING_KEYS', /export const SYNCABLE_SETTING_KEYS:\s*string\[\]/),
+      contract.settings.SYNCABLE_SETTING_KEYS, 'ArkTS SYNCABLE_SETTING_KEYS');
+    assertArrayEqual(extractStringArray(etsSyncRules, 'ArkTS DEVICE_LOCAL_SETTING_KEYS', /export const DEVICE_LOCAL_SETTING_KEYS:\s*string\[\]/),
+      contract.settings.DEVICE_LOCAL_SETTING_KEYS, 'ArkTS DEVICE_LOCAL_SETTING_KEYS');
+    assertArrayEqual(extractStringArray(etsSyncRules, 'ArkTS DOWNLOAD_ALLOWED_FIELDS', /export const DOWNLOAD_ALLOWED_FIELDS:\s*string\[\]/),
+      contract.conflict.DOWNLOAD_ALLOWED_FIELDS, 'ArkTS DOWNLOAD_ALLOWED_FIELDS');
+    assertArrayEqual(extractStringArray(etsSyncRules, 'ArkTS DOWNLOAD_FORBIDDEN_FIELDS', /export const DOWNLOAD_FORBIDDEN_FIELDS:\s*string\[\]/),
+      contract.conflict.DOWNLOAD_FORBIDDEN_FIELDS, 'ArkTS DOWNLOAD_FORBIDDEN_FIELDS');
+
+    const jsErrorCodes = Object.values(contract.result.ERROR_CODES);
+    assertArrayEqual(extractStringArray(etsErrorCodes, 'ArkTS ALL_ERROR_CODES', /export const ALL_ERROR_CODES:\s*string\[\]/),
+      jsErrorCodes, 'ArkTS ALL_ERROR_CODES');
+    const swiftErrorCodes = [...swiftRepo.matchAll(/case "([A-Z][A-Z0-9_]+)":/g)].map((m) => m[1]);
+    assertArrayEqual(swiftErrorCodes, jsErrorCodes, 'Apple ContentRepository.message(for:) 错误码覆盖');
+    for (const code of contract.result.RETRYABLE_CODES || ['NETWORK_ERROR', 'TIMEOUT', 'RATE_LIMITED', 'UPSTREAM_ERROR']) {
+      assert(swiftRepo.includes(`"${code}"`), `Apple ContentRepository 缺少可重试错误码 ${code}`);
+    }
+    assert(etsRepo.includes('mapErrorCode(') && !/INVALID_BASE_URL|INVALID_RESPONSE|SERVER_ERROR/.test(etsRepo),
+      'Harmony ContentRepository 必须使用共享契约错误码');
+
+    // 实体 ID 构造器与 conformance/sync/protocol.json entityIds 的 builder 清单逐项对齐
+    const swiftIds = swiftText('clients/apple/Sources/HongGuoCore/EntityIds.swift');
+    const etsIds = read('clients/harmony/entry/src/main/ets/model/EntityIds.ets');
+    const swiftIdFormats = {
+      libraryEntityId: '"library:\\(seriesId)"',
+      progressEntityId: '"series:\\(seriesId):episode:\\(vid)"',
+      resumePointerEntityId: '"series:\\(seriesId):resume"',
+      watchEntityId: '"watch:\\(seriesId):\\(vid)"',
+      settingsEntityId: '"settings:user"',
+      deviceEntityId: '"device:\\(deviceId)"',
+      downloadEntityId: '"download:\\(ownerDeviceId):\\(taskId)"',
+    };
+    const etsIdFormats = {
+      libraryEntityId: '`library:${seriesId}`',
+      progressEntityId: '`series:${seriesId}:episode:${vid}`',
+      resumePointerEntityId: '`series:${seriesId}:resume`',
+      watchEntityId: '`watch:${seriesId}:${vid}`',
+      settingsEntityId: "'settings:user'",
+      deviceEntityId: '`device:${deviceId}`',
+      downloadEntityId: '`download:${ownerDeviceId}:${taskId}`',
+    };
+    const builders = [...new Set(fixtures.protocol.entityIds.map((e) => e.builder).filter(Boolean))];
+    for (const builder of builders) {
+      if (builder === 'episodeKey') continue; // Swift 侧同 format，由 progressEntityId 覆盖
+      assert(swiftIdFormats[builder] && etsIdFormats[builder], `夹具 builder ${builder} 缺少原生格式映射`);
+      assert((swiftIds.includes(`func ${builder}`) || swiftIds.includes(`let ${builder}`)) && swiftIds.includes(swiftIdFormats[builder]),
+        `EntityIds.swift 缺少 ${builder} 或格式 ${swiftIdFormats[builder]}`);
+      assert(etsIds.includes(`function ${builder}`) && etsIds.includes(etsIdFormats[builder]),
+        `EntityIds.ets 缺少 ${builder} 或格式 ${etsIdFormats[builder]}`);
+    }
+    assertContainsAll(swiftIds, ['func parse(', 'isValidIdToken', 'entityIdMaxLength: Int = 200'], 'EntityIds.swift');
+  });
+
+  await checkAsync('Apple security: Info.plist ATS/background modes and Keychain Security API with no plaintext fallback', () => {
+    const plist = parsePlist('clients/apple/Apps/iOS/Info.plist');
+    assert(JSON.stringify(plist.UIBackgroundModes) === JSON.stringify(['audio']), 'UIBackgroundModes 必须且只能是 ["audio"]');
+    const ats = plist.NSAppTransportSecurity;
+    assert(ats && typeof ats === 'object', '缺少 NSAppTransportSecurity');
+    assertSecureAts(ats);
+    assert(ats.NSAllowsLocalNetworking === true, '仅允许 NSAllowsLocalNetworking 用于本地调试');
+    assert(!('NSExceptionDomains' in ats), '不应声明 NSExceptionDomains 明文例外');
+
+    const keychain = read('clients/apple/Apps/iOS/KeychainStore.swift');
+    const keychainCode = stripSwiftComments(keychain);
+    assertContainsAll(keychain, [
+      'import Security', 'SecItemAdd', 'SecItemCopyMatching', 'SecItemUpdate', 'SecItemDelete',
+      'kSecClassGenericPassword', 'kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly',
+      'kSecAttrSynchronizable', 'kCFBooleanFalse', 'errSecItemNotFound', 'throw KeychainError',
+    ], 'KeychainStore.swift');
+    for (const forbidden of ['UserDefaults', 'FileManager', 'write(to:', 'NSKeyedArchiver', 'plist', 'print(', 'NSLog(']) {
+      assert(!keychainCode.includes(forbidden), `KeychainStore 不得包含明文回退或日志 ${forbidden}`);
+    }
+    assert(!/kSecAttrAccessible\s*:\s*kSecAttrAccessible(?!AfterFirstUnlockThisDeviceOnly)/.test(keychainCode),
+      'Keychain 可访问性不得放宽');
+  });
+
+  await checkAsync('Harmony security: module.json5 permission scope, resource refs and no signing material', () => {
+    const moduleText = stripComments(read('clients/harmony/entry/src/main/module.json5'));
+    const permsStart = moduleText.indexOf('"requestPermissions"');
+    assert(permsStart >= 0, 'module.json5 缺少 requestPermissions');
+    const open = moduleText.indexOf('[', permsStart);
+    const permsBlock = extractBracketBlock(moduleText, open);
+    const perms = JSON.parse(permsBlock);
+    const names = perms.map((p) => p.name).sort();
+    assertArrayEqual(names, ['ohos.permission.INTERNET', 'ohos.permission.KEEP_BACKGROUND_RUNNING'],
+      'module.json5 requestPermissions');
+    for (const perm of perms) {
+      assert(typeof perm.reason === 'string' && perm.reason.startsWith('$string:'), `${perm.name} 缺少 $string 权限说明`);
+      assert(perm.usedScene && Array.isArray(perm.usedScene.abilities) && perm.usedScene.abilities.includes('EntryAbility'),
+        `${perm.name} 的 usedScene.abilities 应指向 EntryAbility`);
+    }
+    assert(!/"backgroundModes"\s*:/.test(moduleText), '未实现后台播放，不得声明 backgroundModes');
+    assert(!/cleartext|text\s*:\s*true|insecure/i.test(moduleText), 'module.json5 不应放开明文网络');
+    for (const forbidden of ['ohos.permission.READ_MEDIA', 'ohos.permission.WRITE_MEDIA',
+      'ohos.permission.LOCATION', 'ohos.permission.CAMERA', 'ohos.permission.MICROPHONE',
+      'ohos.permission.READ_CONTACTS', 'ohos.permission.GET_ACCOUNTS']) {
+      assert(!moduleText.includes(forbidden), `module.json5 不应声明无关权限 ${forbidden}`);
+    }
+    assert(!/"storePassword"\s*:\s*"[^"]+"/.test(read('clients/harmony/build-profile.json5')), '不得提交签名 storePassword');
+  });
+
+  await checkAsync('Sync invariants: UTF-16 total ordering, 5-minute skew, reset generation & intent tiers', () => {
+    const swiftOrdering = swiftText('clients/apple/Sources/HongGuoCore/SyncOrdering.swift');
+    const swiftRules = read('clients/apple/Sources/HongGuoCore/SyncRules.swift');
+    const etsRules = read('clients/harmony/entry/src/main/ets/model/SyncRules.ets');
+    assertContainsAll(swiftOrdering, [
+      'func normalizeUpdatedAt', 'func compareOps', 'func compareUTF16', 'utf16.makeIterator()',
+      '5 * 60_000', 'func validateClientPayload', 'DATA_VERSION_NOT_ALLOWED', 'ENTITY_ID_MISMATCH',
+      'BASE_VERSION_INVALID', 'UPDATED_AT_INVALID', 'OP_ID_INVALID', 'DEVICE_ID_INVALID',
+    ], 'SyncOrdering.swift');
+    assertContainsAll(etsRules, [
+      'export function normalizeUpdatedAt', 'export function compareOps', 'export function compareUTF16',
+      'charCodeAt(', 'MAX_FUTURE_SKEW_MS: number = 5 * 60 * 1000',
+      'export function intentTier', 'export function resolveProgressDecision',
+      'PlaybackIntent.RESET', 'return 3;', 'return 2;', 'return 1;',
+    ], 'SyncRules.ets');
+    assertContainsAll(swiftRules, [
+      'public static func intentTier', 'case .reset: return 3', 'case .seek, .explicit: return 2',
+      'case .sample: return 1', 'public static func resolveProgress',
+    ], 'SyncRules.swift');
+    // 排序/时间规范化用例直接来自 conformance/sync/protocol.json
+    assert(fixtures.protocol.normalizeUpdatedAt.every((c) => typeof c.expected === 'number'), 'normalizeUpdatedAt 夹具缺少 expected');
+    assert(fixtures.protocol.compareOps.every((c) => [-1, 0, 1].includes(c.expected)), 'compareOps 夹具 expected 非法');
+  });
+
+  await checkAsync('Sync invariants: tombstone 180d + all unrevoked ack, snapshot stale-base & progress conformance reasons', () => {
+    const serverSync = read('server/sync/index.mjs');
+    const retentionMatch = /tombstoneRetentionMs\s*=\s*(\d+)\s*\*\s*(\d+)\s*\*\s*(\d+)\s*\*\s*(\d+)/.exec(serverSync);
+    assert(retentionMatch, 'server/sync/index.mjs 未找到 tombstoneRetentionMs 默认值');
+    const expectedRetentionMs = Number(retentionMatch[1]) * Number(retentionMatch[2]) * Number(retentionMatch[3]) * Number(retentionMatch[4]);
+    assert(expectedRetentionMs === 180 * 24 * 3600 * 1000, `服务端墓碑保留期与契约不符: ${expectedRetentionMs}`);
+
+    const swiftRules = read('clients/apple/Sources/HongGuoCore/SyncRules.swift');
+    const etsRules = read('clients/harmony/entry/src/main/ets/model/SyncRules.ets');
+    for (const [label, text] of [['SyncRules.swift', swiftRules], ['SyncRules.ets', etsRules]]) {
+      assertContainsAll(text, [
+        '180 * 24 * 3600 * 1000',
+        'ackCursor', 'revoked', 'baseVersion > 0', 'STALE_BASE',
+        'stripDownloadFields', 'DOWNLOAD_FORBIDDEN_FIELDS',
+      ], label);
+      assert(/canReclaimTombstone/.test(text) && /shouldDiscardOnSnapshotMissing/.test(text), `${label} 缺少墓碑/快照判定函数`);
+      // conformance/sync/playback-progress.json 的所有裁决 reason 必须在原生规则镜像中实现
+      const reasons = [...new Set(fixtures.playbackProgress.cases.map((c) => c.expected && c.expected.reason).filter(Boolean))];
+      assert(reasons.length >= 10, `playback-progress.json 裁决 reason 数量异常: ${reasons.length}`);
+      for (const reason of reasons) {
+        assert(text.includes(`"${reason}"`) || text.includes(`'${reason}'`),
+          `${label} 未覆盖 conformance 裁决 reason ${reason}`);
+      }
+    }
+    // 下载同步字段白名单与禁用字段必须互斥，且禁用字段在夹具中真实出现
+    const overlap = contract.conflict.DOWNLOAD_ALLOWED_FIELDS.filter((k) => contract.conflict.DOWNLOAD_FORBIDDEN_FIELDS.includes(k));
+    assert(overlap.length === 0, `下载白名单与禁用字段重叠: ${overlap.join(', ')}`);
+    const downloadFixtureText = read('conformance/sync/download.json');
+    const covered = contract.conflict.DOWNLOAD_FORBIDDEN_FIELDS.filter((k) => downloadFixtureText.includes(`"${k}"`));
+    for (const coreField of ['destination', 'path', 'url', 'headers', 'bytesLocal']) {
+      assert(covered.includes(coreField), `conformance/sync/download.json 未覆盖核心禁止字段 ${coreField}`);
+    }
+    assert(!contract.conflict.DOWNLOAD_ALLOWED_FIELDS.includes('destination')
+      && !contract.conflict.DOWNLOAD_ALLOWED_FIELDS.includes('bytes')
+      && !contract.conflict.DOWNLOAD_ALLOWED_FIELDS.includes('url'), '下载同步白名单包含敏感或本机字段');
+  });
+
+  await checkAsync('Apple XCTest: pure Foundation, count & conformance-aligned invariant coverage', () => {
+    const testText = swiftText('clients/apple/Tests/HongGuoCoreTests/HongGuoCoreTests.swift');
+    const testCount = (testText.match(/\bfunc test[A-Za-z0-9_]+\s*\(/g) || []).length;
+    const minTests = 20 + Object.keys(fixtures).length - 1; // 随 conformance 夹具数量增长
+    assert(testCount >= minTests, `XCTest 用例数过少: ${testCount} < ${minTests}`);
+    for (const token of [
+      'func testEntityIdFormats', 'func testNormalizeUpdatedAt', 'func testCompareOpsTieBreakers',
+      'func testNormalizeLocaleAcceptsUppercaseBCP47Region', 'func testUTF16CodeUnitOrderingMatchesJS',
+      'func testValidateClientPayloadRejectsDataVersionAndMismatches',
+      'func testNewGenerationResetOverridesCompleted', 'func testOldGenerationSampleCannotOverrideReset',
+      'func testSampleCannotRaiseGeneration', 'func testIntentPriorityAndCompletedPriority',
+      'func testTombstoneGcRequires180DaysAndAllUnrevokedAcks',
+      'func testSnapshotMissingWithPositiveBaseVersionDiscarded',
+      'func testStripDownloadFieldsRemovesSensitiveFields',
+    ]) {
+      assert(testText.includes(token), `XCTest 缺少关键不变量用例 ${token}`);
+    }
+    assert(!/import\s+(SwiftUI|UIKit|TVMLKit|AVFoundation|Security)/.test(testText), 'HongGuoCoreTests 不得依赖 Apple UI/媒体框架');
+    for (const abs of walk(path.join(clientsDir, 'apple/Sources/HongGuoCore'), (p) => p.endsWith('.swift'))) {
+      const text = fs.readFileSync(abs, 'utf8');
+      assert(/import Foundation/.test(text), `${toPosix(path.relative(root, abs))} 必须导入 Foundation`);
+      assert(!/import\s+(SwiftUI|UIKit|TVMLKit|AVFoundation|Security|CryptoKit)/.test(text),
+        `${toPosix(path.relative(root, abs))} 不得依赖 Apple UI/媒体/安全框架`);
+    }
+    assert(exists('clients/apple/Tests/HongGuoCoreTests'), 'Package.swift testTarget 路径不存在');
+  });
+
+  await checkAsync('Harmony ArkTS: relative imports resolve and declared routes exist', () => {
+    const etsFiles = walk(path.join(clientsDir, 'harmony'), (abs) => abs.endsWith('.ets'));
+    assert(etsFiles.length >= 12, `ETS 文件数量异常: ${etsFiles.length}`);
+    for (const abs of etsFiles) {
+      const rel = toPosix(path.relative(root, abs));
+      const text = fs.readFileSync(abs, 'utf8');
+      for (const m of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+        const target = path.resolve(path.dirname(abs), m[1]);
+        const ok = exists(path.relative(root, target))
+          || fs.existsSync(`${target}.ets`)
+          || fs.existsSync(path.join(target, 'index.ets'));
+        assert(ok, `${rel} 的相对 import '${m[1]}' 无法解析到文件`);
+      }
+    }
+    const pages = readJson('clients/harmony/entry/src/main/resources/base/profile/main_pages.json').src;
+    for (const abs of etsFiles) {
+      const text = fs.readFileSync(abs, 'utf8');
+      for (const m of text.matchAll(/url\s*:\s*['"](pages\/[A-Za-z0-9_/]+)['"]/g)) {
+        assert(pages.includes(m[1]), `${toPosix(path.relative(root, abs))} 路由 ${m[1]} 未在 main_pages.json 注册`);
+      }
+    }
+    assert(exists('clients/harmony/entry/src/main/ets/common/ErrorCodes.ets'), '缺少 ErrorCodes.ets');
+    assert(exists('clients/harmony/entry/src/main/ets/model/SyncRules.ets'), '缺少 SyncRules.ets');
+  });
+
+  await checkAsync('README truthfulness: completed static gate, explicit unverified status and real build steps', () => {
+    const readmes = [
+      'clients/README.md',
+      'clients/apple/README.md',
+      'clients/harmony/README.md',
+      'clients/apple/Apps/iOS/README.md',
+      'clients/apple/Apps/tvOS/README.md',
+    ];
+    for (const rel of readmes) {
+      const text = read(rel);
+      assertContainsAll(text, ['未编译', '未安装', '未上架'], rel);
+      assert(/源码脚手架|源码与静态门禁/.test(text), `${rel} 需要标注源码脚手架/源码与静态门禁状态`);
+      for (const line of text.split('\n')) {
+        if (/已编译通过|已上架|已通过真机验证|已支持 iOS|已支持 HarmonyOS/.test(line)) {
+          assert(/不声称|不代表|并非|禁止|绝|未/.test(line), `${rel} 出现无否定的已验证/已支持表述: ${line.trim()}`);
+        }
+      }
+    }
+    assertContainsAll(read('clients/README.md'), [
+      'Xcode 15.0+', 'macOS 13.0+', 'DevEco Studio 5.0+', '5.0.0(12)',
+      'activeWindowMs', '契约核对与修复',
+    ], 'clients/README.md');
+    assertContainsAll(read('clients/apple/README.md'), ['Xcode 15.0+', 'macOS 13.0+', 'swift test', 'SyncRules.swift'], 'apple/README.md');
+    assertContainsAll(read('clients/harmony/README.md'), ['DevEco Studio 5.0+', '5.0.0(12)', 'Build Module', 'SyncRules.ets'], 'harmony/README.md');
+  });
+
+  await checkAsync('static gate self-test: assertions reject tampered contract inputs', () => {
+    let caught = false;
+    try { assertArrayEqual(['locale'], ['theme'], 'self-test'); } catch { caught = true; }
+    assert(caught, 'assertArrayEqual 必须能识别数组不一致');
+    caught = false;
+    try {
+      assertSecureAts({ NSAllowsArbitraryLoads: true });
+    } catch { caught = true; }
+    assert(caught, 'ATS 明文探测必须拒绝 NSAllowsArbitraryLoads=true');
+    caught = false;
+    try { extractBracketBlock('[1, 2', 0); } catch { caught = true; }
+    assert(caught, 'extractBracketBlock 必须拒绝不配对括号');
+    const parsed = extractStringArray('let keys: [String] = ["a", "b"]', 'self-test', /let keys:\s*\[String\]/);
+    assertArrayEqual(parsed, ['a', 'b'], 'extractStringArray 自检');
+  });
+
+  const stats = {
+    json: jsonFiles.length,
+    swift: SWIFT_FILES.length,
+    ets: walk(path.join(clientsDir, 'harmony'), (abs) => abs.endsWith('.ets')).length,
+    plist: 1,
+    json5: walk(path.join(clientsDir, 'harmony'), (abs) => abs.endsWith('.json5')).length,
+    xctest: (swiftText('clients/apple/Tests/HongGuoCoreTests/HongGuoCoreTests.swift').match(/\bfunc test[A-Za-z0-9_]+\s*\(/g) || []).length,
+  };
+  const statsLine = `json=${stats.json}, swift=${stats.swift}, ets=${stats.ets}, plist=${stats.plist}, json5=${stats.json5}, xctest=${stats.xctest}`;
+
+  if (failures.length > 0) {
+    for (const failure of failures) {
+      console.error(`FAIL ${failure}`);
+    }
+    console.error(`FAIL native-apple-harmony scaffold: ${failures.length} of ${checksRun} checks failed (${statsLine})`);
+    console.error('static scaffold check only, not compilation');
+    process.exit(1);
+  }
+
+  console.log(`PASS native-apple-harmony scaffold: ${checksRun} checks (${statsLine})`);
+  console.log('PASS note: static scaffold check only, not compilation; Apple/Harmony clients remain 未编译、未安装、未实机验证、未上架');
+  process.exit(0);
+}
+
+main().catch((error) => {
+  console.error(`FAIL native-apple-harmony scaffold: runner error: ${error && error.stack ? error.stack : String(error)}`);
+  process.exit(1);
+});

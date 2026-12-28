@@ -1,6 +1,7 @@
 // HongGuoCoreTests — XCTest 用例（Swift Package 测试目标）
 // 状态：未运行。当前 Windows 环境没有 Swift 工具链；需在 macOS 上执行 `swift test`（或在 Xcode 中运行）。
-// 这些用例是“规则镜像自检”，不替代 conformance/ 中 JS 与原生端的跨语言一致性夹具。
+// 这些用例对齐 conformance/sync/*.json 的关键不变量（排序、reset 代际、墓碑条件、快照防复活、
+// 下载敏感字段剥离），是“规则镜像自检”，不替代跨语言夹具执行。
 
 import XCTest
 @testable import HongGuoCore
@@ -256,5 +257,258 @@ final class HongGuoCoreTests: XCTestCase {
         XCTAssertEqual(change.fields["favorite"], .bool(true))
         XCTAssertEqual(change.fields["title"], .string("测试"))
         XCTAssertEqual(change.typedEntity, .library)
+    }
+
+    // MARK: 契约对齐回归用例（conformance/sync）
+
+    /// 回归：Swift 正则默认大小写敏感，曾导致 "zh-CN"/"en-US" 被误判为 nil。
+    func testNormalizeLocaleAcceptsUppercaseBCP47Region() {
+        XCTAssertEqual(SettingsRules.normalizeLocale("zh-CN"), "zh-CN")
+        XCTAssertEqual(SettingsRules.normalizeLocale("en-us"), "en-US")
+        XCTAssertEqual(SettingsRules.normalizeLocale("zh_Hans_CN"), "zh-Hans-CN")
+        XCTAssertNil(SettingsRules.normalizeLocale("123"))
+        XCTAssertNil(SettingsRules.normalizeLocale(""))
+    }
+
+    /// JS 字符串比较按 UTF-16 码元；Swift String `<` 使用规范等价，二者不等价。
+    func testUTF16CodeUnitOrderingMatchesJS() {
+        let composed = "é"          // U+00E9
+        let decomposed = "e\u{0301}" // U+0065 U+0301
+        XCTAssertEqual(SyncOrdering.compareUTF16(composed, decomposed), .orderedDescending)
+        XCTAssertEqual(SyncOrdering.compareUTF16("dev-a", "dev-b"), .orderedAscending)
+        XCTAssertEqual(SyncOrdering.compareUTF16("op-1", "op-2"), .orderedAscending)
+    }
+
+    func testEntityIdParsingMatchesConformance() {
+        XCTAssertEqual(EntityIds.parse("library:s1")?.entity, .library)
+        XCTAssertEqual(EntityIds.parse("series:s1:episode:v3")?.vid, "v3")
+        XCTAssertEqual(EntityIds.parse("series:s1:resume")?.entity, .resumePointer)
+        XCTAssertEqual(EntityIds.parse("watch:s1:resume")?.entity, .watch)
+        XCTAssertEqual(EntityIds.parse("settings:user")?.entity, .settings)
+        XCTAssertEqual(EntityIds.parse("download:dev-a:task-1")?.taskId, "task-1")
+        for invalid in ["", "library:", "series:s1:episodes:v1", "series:s1:resume:extra",
+                        "watch:s1:v1:extra", "settings:other", "download:dev-a", "bookmark:s1"] {
+            XCTAssertNil(EntityIds.parse(invalid), "非法 entityId 应返回 nil: \(invalid)")
+        }
+        XCTAssertFalse(EntityIds.isValidIdToken(""))
+        XCTAssertFalse(EntityIds.isValidIdToken("s:1"))
+        XCTAssertFalse(EntityIds.isValidIdToken("v 1"))
+    }
+
+    func testValidateClientPayloadRejectsDataVersionAndMismatches() {
+        let valid = SyncChange(opId: "op-valid", entity: .library, entityId: "library:s1",
+                               fields: [.string("favorite"): .bool(true)], updatedAt: 1790000000000, deviceId: "dev-a")
+        XCTAssertEqual(SyncOrdering.validateClientPayload(valid), [])
+
+        var withDataVersion = valid
+        withDataVersion.dataVersion = 7
+        XCTAssertTrue(SyncOrdering.validateClientPayload(withDataVersion).contains("DATA_VERSION_NOT_ALLOWED"))
+
+        let mismatch = SyncChange(opId: "op-mm", entity: .library, entityId: "watch:s1:v1",
+                                  updatedAt: 1790000000000, deviceId: "dev-a")
+        XCTAssertTrue(SyncOrdering.validateClientPayload(mismatch).contains("ENTITY_ID_MISMATCH"))
+
+        let negativeBase = SyncChange(opId: "op-bv", entity: .library, entityId: "library:s1",
+                                      baseVersion: -1, updatedAt: 1790000000000, deviceId: "dev-a")
+        XCTAssertTrue(SyncOrdering.validateClientPayload(negativeBase).contains("BASE_VERSION_INVALID"))
+
+        let emptyOp = SyncChange(opId: "   ", entity: .library, entityId: "library:s1",
+                                 updatedAt: 1790000000000, deviceId: "dev-a")
+        XCTAssertTrue(SyncOrdering.validateClientPayload(emptyOp).contains("OP_ID_INVALID"))
+
+        let unknownEntity = SyncChange(opId: "op-ue", entity: "bookmark", entityId: "library:s1",
+                                       updatedAt: 1790000000000, deviceId: "dev-a")
+        XCTAssertTrue(SyncOrdering.validateClientPayload(unknownEntity).contains("ENTITY_INVALID"))
+    }
+
+    /// conformance/sync/playback-progress.json: progress-new-generation-reset-overrides-completed
+    func testNewGenerationResetOverridesCompleted() {
+        let current = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 299,
+                                     durationSec: 300, completed: true, intent: .sample, resetGeneration: 0),
+            dataVersion: 5, updatedAt: 1790000003000, deviceId: "dev-a", lastOpId: "op-a3")
+        let incoming = SyncChange(
+            opId: "op-b2", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: [
+                "vid": .string("v3"), "vidIndex": .number(3), "positionSec": .number(50),
+                "durationSec": .number(300), "completed": .bool(true),
+                "intent": .string("reset"), "resetGeneration": .number(1),
+            ],
+            baseVersion: 0, updatedAt: 1790000000000, deviceId: "dev-b")
+        let decision = SyncRules.resolveProgress(current: current, incoming: incoming, baseVersion: 0, now: 1790000000000)
+        XCTAssertEqual(decision.status, "applied")
+        XCTAssertEqual(decision.reason, "NEW_GENERATION")
+        XCTAssertEqual(decision.record?.positionSec, 0)
+        XCTAssertEqual(decision.record?.completed, false)
+        XCTAssertEqual(decision.record?.intent, .reset)
+        XCTAssertEqual(decision.record?.resetGeneration, 1)
+    }
+
+    func testOldGenerationSampleCannotOverrideReset() {
+        let current = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 0,
+                                     durationSec: 300, completed: false, intent: .reset, resetGeneration: 1),
+            dataVersion: 9, updatedAt: 1790000001000, deviceId: "dev-a", lastOpId: "op-reset")
+        let incoming = SyncChange(
+            opId: "op-b3", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: [
+                "vid": .string("v3"), "positionSec": .number(299), "completed": .bool(true),
+                "intent": .string("sample"), "resetGeneration": .number(0),
+            ],
+            baseVersion: 5, updatedAt: 1790000003000, deviceId: "dev-b")
+        let decision = SyncRules.resolveProgress(current: current, incoming: incoming, baseVersion: 5, now: 1790000000000)
+        XCTAssertEqual(decision.status, "ignored")
+        XCTAssertEqual(decision.reason, "STALE_GENERATION")
+        XCTAssertNil(decision.record)
+    }
+
+    func testSampleCannotRaiseGeneration() {
+        let current = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 30,
+                                     durationSec: 300, intent: .sample, resetGeneration: 0),
+            dataVersion: 5, updatedAt: 1790000001000, deviceId: "dev-a", lastOpId: "op-a1")
+        let incoming = SyncChange(
+            opId: "op-b5", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: ["intent": .string("sample"), "resetGeneration": .number(1), "positionSec": .number(60)],
+            baseVersion: 4, updatedAt: 1790000003000, deviceId: "dev-b")
+        let decision = SyncRules.resolveProgress(current: current, incoming: incoming, baseVersion: 4, now: 1790000000000)
+        XCTAssertEqual(decision.reason, "GENERATION_NOT_ALLOWED")
+    }
+
+    func testIntentPriorityAndCompletedPriority() {
+        let now: Double = 1790000000000
+        let seekCurrent = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 75,
+                                     durationSec: 300, intent: .sample, resetGeneration: 0),
+            dataVersion: 5, updatedAt: 1790000003000, deviceId: "dev-a", lastOpId: "op-a3")
+        let seek = SyncChange(
+            opId: "op-b6", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: ["intent": .string("seek"), "positionSec": .number(80), "resetGeneration": .number(0)],
+            baseVersion: 4, updatedAt: 1790000000000, deviceId: "dev-b")
+        XCTAssertEqual(SyncRules.resolveProgress(current: seekCurrent, incoming: seek, baseVersion: 4, now: now).reason, "WON_INTENT")
+
+        var completedCurrent = seekCurrent
+        completedCurrent.fields.intent = .seek
+        let completedSample = SyncChange(
+            opId: "op-b8", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: ["intent": .string("sample"), "completed": .bool(true), "positionSec": .number(300), "resetGeneration": .number(0)],
+            baseVersion: 4, updatedAt: 1790000000000, deviceId: "dev-b")
+        XCTAssertEqual(SyncRules.resolveProgress(current: completedCurrent, incoming: completedSample, baseVersion: 4, now: now).reason, "INTENT_PRIORITY")
+
+        let sampleCurrent = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 50,
+                                     durationSec: 300, intent: .sample, resetGeneration: 0),
+            dataVersion: 5, updatedAt: 1790000003000, deviceId: "dev-a", lastOpId: "op-a3")
+        XCTAssertEqual(SyncRules.resolveProgress(current: sampleCurrent, incoming: completedSample, baseVersion: 4, now: now).reason, "WON_COMPLETED")
+    }
+
+    func testCausalSuccessorAndTotalOrderForProgress() {
+        let now: Double = 1790000000000
+        let current = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 120,
+                                     durationSec: 300, intent: .seek, resetGeneration: 0),
+            dataVersion: 5, updatedAt: 1790000002000, deviceId: "dev-a", lastOpId: "op-a2")
+        let causal = SyncChange(
+            opId: "op-b1", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: ["intent": .string("sample"), "positionSec": .number(130), "resetGeneration": .number(0)],
+            baseVersion: 5, updatedAt: 1790000000000, deviceId: "dev-b")
+        XCTAssertEqual(SyncRules.resolveProgress(current: current, incoming: causal, baseVersion: 5, now: now).reason, "CAUSAL")
+
+        let later = SyncChange(
+            opId: "op-b10", entity: .playbackProgress, entityId: "series:s1:episode:v3",
+            fields: ["intent": .string("seek"), "positionSec": .number(60), "resetGeneration": .number(0)],
+            baseVersion: 4, updatedAt: 1790000002000, deviceId: "dev-b")
+        let sampleCurrent = SyncRules.ProgressRecord(
+            fields: PlaybackProgress(seriesId: "s1", vid: "v3", vidIndex: 3, positionSec: 50,
+                                     durationSec: 300, intent: .sample, resetGeneration: 0),
+            dataVersion: 5, updatedAt: 1790000001000, deviceId: "dev-a", lastOpId: "op-a1")
+        XCTAssertEqual(SyncRules.resolveProgress(current: sampleCurrent, incoming: later, baseVersion: 4, now: now).reason, "WON_ORDER")
+    }
+
+    func testProgressTombstoneNotSupported() {
+        let incoming = SyncChange(opId: "op-b15", entity: .playbackProgress,
+                                  entityId: "series:s1:episode:v3", baseVersion: 5,
+                                  updatedAt: 1790000003000, deviceId: "dev-b", tombstone: true)
+        XCTAssertEqual(SyncRules.resolveProgress(current: nil, incoming: incoming, baseVersion: 5, now: 1790000000000).reason,
+                       "TOMBSTONE_NOT_SUPPORTED")
+    }
+
+    func testTombstoneGcRequires180DaysAndAllUnrevokedAcks() {
+        let version = 42
+        let deletedAt: Double = 1_790_000_000_000
+        let day: Double = 24 * 3600 * 1000
+        let devices = [
+            SyncRules.DeviceAckStatus(deviceId: "dev-a", revoked: false, ackCursor: 42),
+            SyncRules.DeviceAckStatus(deviceId: "dev-b", revoked: false, ackCursor: 41),
+        ]
+        // 未满 180 天：不回收
+        XCTAssertFalse(SyncRules.canReclaimTombstone(deletedAt: deletedAt, now: deletedAt + 179 * day,
+                                                     tombstoneDataVersion: version, devices: devices))
+        // 满 180 天但有未撤销设备 ack 落后：不回收
+        XCTAssertFalse(SyncRules.canReclaimTombstone(deletedAt: deletedAt, now: deletedAt + 180 * day,
+                                                     tombstoneDataVersion: version, devices: devices))
+        // 落后设备已撤销、其余未撤销设备全部确认：可回收（不因 activeWindow 提前回收）
+        let revokedDevices = [
+            SyncRules.DeviceAckStatus(deviceId: "dev-a", revoked: false, ackCursor: 42),
+            SyncRules.DeviceAckStatus(deviceId: "dev-b", revoked: true, ackCursor: 41),
+        ]
+        XCTAssertTrue(SyncRules.canReclaimTombstone(deletedAt: deletedAt, now: deletedAt + 180 * day,
+                                                    tombstoneDataVersion: version, devices: revokedDevices))
+        XCTAssertTrue(SyncRules.canReclaimTombstone(deletedAt: deletedAt, now: deletedAt + 180 * day,
+                                                    tombstoneDataVersion: version, devices: [devices[0]]))
+    }
+
+    /// baseVersion > 0 且快照缺实体 → 丢弃（STALE_BASE），防删除前离线修改复活。
+    func testSnapshotMissingWithPositiveBaseVersionDiscarded() {
+        XCTAssertTrue(SyncRules.shouldDiscardOnSnapshotMissing(baseVersion: 1))
+        XCTAssertTrue(SyncRules.shouldDiscardOnSnapshotMissing(baseVersion: 9))
+        XCTAssertFalse(SyncRules.shouldDiscardOnSnapshotMissing(baseVersion: 0))
+        XCTAssertFalse(SyncRules.canRestoreAfterTombstone(baseVersion: 4, tombstoneDataVersion: 5))
+        XCTAssertTrue(SyncRules.canRestoreAfterTombstone(baseVersion: 5, tombstoneDataVersion: 5))
+    }
+
+    func testStripDownloadFieldsRemovesSensitiveFields() {
+        let fields: [String: JSONValue] = [
+            "seriesId": .string("s1"),
+            "episodeVid": .string("v3"),
+            "title": .string("第 3 集"),
+            "status": .string("completed"),
+            "destination": .string("/private/var/mobile/Documents/a.mp4"),
+            "url": .string("https://cdn.example.com/signed?token=abc"),
+            "headers": .object(["Authorization": .string("Bearer xyz")]),
+            "bytesLocal": .number(1024),
+            "token": .string("secret-token"),
+            "cookie": .string("sid=abc"),
+        ]
+        let result = SyncRules.stripDownloadFields(fields)
+        XCTAssertEqual(Set(result.fields.keys), Set(["seriesId", "episodeVid", "title", "status"]))
+        for forbidden in SyncRules.downloadForbiddenFields {
+            XCTAssertEqual(result.fields[forbidden], nil, "禁止字段必须剥离: \(forbidden)")
+        }
+        XCTAssertTrue(result.stripped.contains("destination"))
+        XCTAssertTrue(result.stripped.contains("url"))
+    }
+
+    func testDownloadStatusAndBytesNormalization() throws {
+        let json = #"{"id":"t1","status":"queued","progress":12.345,"bytes":{"received":30,"total":100},"destination":"/tmp/a.mp4"}"#
+        let task = try JSONDecoder().decode(DownloadTask.self, from: Data(json.utf8))
+        XCTAssertEqual(task.status, "pending")
+        XCTAssertEqual(task.progress, 12.35, accuracy: 0.0001)
+        XCTAssertEqual(task.bytes.received, 30)
+        XCTAssertEqual(task.bytes.total, 100)
+        XCTAssertEqual(DownloadStatus.normalize("done"), "completed")
+        XCTAssertEqual(DownloadStatus.normalize("unknown"), "pending")
+        XCTAssertEqual(DownloadTask(id: "t2").status, "pending")
+    }
+
+    func testWatchHistoryEntryProgressIsObject() throws {
+        let json = #"{"seriesId":"s1","lastVid":"v3","lastVidIndex":3,"progress":{"seriesId":"s1","vid":"v3","positionSec":42.5,"intent":"seek"},"source":"LOCAL"}"#
+        let entry = try JSONDecoder().decode(WatchHistoryEntry.self, from: Data(json.utf8))
+        XCTAssertEqual(entry.progress.positionSec, 42.5)
+        XCTAssertEqual(entry.progress.intent, .seek)
+        XCTAssertEqual(entry.source, "local")
+        let empty = try JSONDecoder().decode(WatchHistoryEntry.self, from: Data(#"{"seriesId":"s1"}"#.utf8))
+        XCTAssertEqual(empty.progress.positionSec, 0)
+        XCTAssertEqual(empty.source, "local")
     }
 }

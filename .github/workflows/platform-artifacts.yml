@@ -100,20 +100,29 @@ jobs:
           bin="$(command -v hongguo 2>/dev/null || find /opt -maxdepth 3 -type f -name hongguo -perm /111 -print -quit)"
           echo "installed binary: $bin"
           test -n "$bin"
-          xvfb-run -a "$bin" --no-sandbox --disable-gpu --disable-dev-shm-usage > /tmp/hongguo-launch.log 2>&1 &
-          pid=$!
-          found=0
-          for attempt in $(seq 1 25); do
-            if xdotool search --name '红果短剧' >/dev/null 2>&1; then
-              echo "main window visible on attempt $attempt"
-              found=1
-              break
-            fi
-            sleep 1
-          done
-          kill "$pid" 2>/dev/null || true
-          wait "$pid" 2>/dev/null || true
-          if [ "$found" -ne 1 ]; then
+          # 必须把启动与 xdotool 放在同一个 xvfb-run 显示会话里，否则查不到窗口。
+          xvfb-run -a bash -c '
+            "$1" --no-sandbox --disable-gpu --disable-dev-shm-usage > /tmp/hongguo-launch.log 2>&1 &
+            pid=$!
+            found=0
+            for attempt in $(seq 1 25); do
+              for wid in $(xdotool search --name "." 2>/dev/null); do
+                name="$(xdotool getwindowname "$wid" 2>/dev/null || true)"
+                [ -n "$name" ] && echo "window[$wid]: $name"
+                case "$name" in *红果*) found=1 ;; esac
+              done
+              if [ "$found" -eq 1 ]; then
+                echo "main window visible on attempt $attempt"
+                break
+              fi
+              sleep 1
+            done
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            exit $((1 - found))
+          ' _ "$bin"
+          status=$?
+          if [ "$status" -ne 0 ]; then
             echo 'Linux desktop launch smoke failed; log:' >&2
             tail -40 /tmp/hongguo-launch.log >&2 || true
             exit 1

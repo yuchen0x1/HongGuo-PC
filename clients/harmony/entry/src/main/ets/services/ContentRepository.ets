@@ -7,24 +7,18 @@
 
 import { http } from '@kit.NetworkKit';
 import { BusinessError } from '@kit.BasicServicesKit';
+import { defaultErrorMessage, ERROR_CODES, mapErrorCode } from '../common/ErrorCodes';
 import { Episode, normalizeEpisode, normalizeSeries, Series } from '../model/Models';
 
 export const DEFAULT_BASE_URL: string = 'http://127.0.0.1:8787';
 
-export enum RepositoryErrorCode {
-  INVALID_BASE_URL = 'INVALID_BASE_URL',
-  NETWORK = 'NETWORK_ERROR',
-  TIMEOUT = 'TIMEOUT',
-  INVALID_RESPONSE = 'INVALID_RESPONSE',
-  SERVER = 'SERVER_ERROR'
-}
-
+/** 统一错误码直接复用 src/core/result.mjs 的契约枚举，不再使用非契约码。 */
 export class RepositoryError {
-  code: RepositoryErrorCode;
+  code: ERROR_CODES;
   /** 已脱敏、可直接展示的通用中文文案（不含 URL/查询参数）。 */
   message: string;
 
-  constructor(code: RepositoryErrorCode, message: string) {
+  constructor(code: ERROR_CODES, message: string) {
     this.code = code;
     this.message = message;
   }
@@ -158,20 +152,9 @@ function sanitizeMessage(raw: string, fallback: string): string {
   return cleaned.length > 240 ? cleaned.slice(0, 240) : cleaned;
 }
 
+/** 默认提示文案直接复用共享契约 ERROR_CODES 映射。 */
 function messageForCode(code: string): string {
-  if (code === 'CANCELLED') { return '请求已取消'; }
-  if (code === 'VALIDATION_ERROR') { return '请求参数无效'; }
-  if (code === 'NOT_FOUND') { return '请求的内容不存在'; }
-  if (code === 'CONFLICT') { return '数据存在冲突'; }
-  if (code === 'NETWORK_ERROR') { return '网络连接失败，请检查网络后重试'; }
-  if (code === 'TIMEOUT') { return '请求超时，请稍后重试'; }
-  if (code === 'UPSTREAM_ERROR') { return '上游服务暂时不可用'; }
-  if (code === 'AUTH_REQUIRED') { return '需要登录后继续'; }
-  if (code === 'PERMISSION_DENIED') { return '没有执行该操作的权限'; }
-  if (code === 'RATE_LIMITED') { return '请求过于频繁，请稍后重试'; }
-  if (code === 'UNSUPPORTED') { return '当前平台不支持该功能'; }
-  if (code === 'QUALITY_UNAVAILABLE') { return '所选清晰度暂不可用'; }
-  return '操作失败，请稍后重试';
+  return defaultErrorMessage(mapErrorCode(code));
 }
 
 function messageForHttpStatus(status: number): string {
@@ -223,7 +206,7 @@ export class ContentRepository {
   async home(): Promise<Result<HomeData>> {
     const response = await this.request('/api/catalog/home', '');
     if (!response.ok || response.data === undefined) {
-      return Result.failure<HomeData>(response.error ?? new RepositoryError(RepositoryErrorCode.INVALID_RESPONSE, '加载失败，请稍后重试'));
+      return Result.failure<HomeData>(response.error ?? new RepositoryError(ERROR_CODES.VALIDATION_ERROR, '加载失败，请稍后重试'));
     }
     const raw = response.data as RawHomeData;
     const out = new HomeData();
@@ -255,7 +238,7 @@ export class ContentRepository {
     const query = `?q=${encodeURIComponent(trimmed)}&page=${safePage}`;
     const response = await this.request('/api/search', query);
     if (!response.ok || response.data === undefined) {
-      return Result.failure<SearchData>(response.error ?? new RepositoryError(RepositoryErrorCode.INVALID_RESPONSE, '搜索失败，请稍后重试'));
+      return Result.failure<SearchData>(response.error ?? new RepositoryError(ERROR_CODES.VALIDATION_ERROR, '搜索失败，请稍后重试'));
     }
     const raw = response.data as RawSearchData;
     const out = new SearchData();
@@ -285,7 +268,7 @@ export class ContentRepository {
     const path = `/api/series/${encodeURIComponent(seriesId)}`;
     const response = await this.request(path, '');
     if (!response.ok || response.data === undefined) {
-      return Result.failure<SeriesDetailData>(response.error ?? new RepositoryError(RepositoryErrorCode.INVALID_RESPONSE, '加载失败，请稍后重试'));
+      return Result.failure<SeriesDetailData>(response.error ?? new RepositoryError(ERROR_CODES.VALIDATION_ERROR, '加载失败，请稍后重试'));
     }
     const raw = response.data as RawSeriesDetailData;
     const out = new SeriesDetailData();
@@ -306,7 +289,7 @@ export class ContentRepository {
     const query = `?vid=${encodeURIComponent(vid)}&quality=${encodeURIComponent(quality)}`;
     const response = await this.request(path, query);
     if (!response.ok || response.data === undefined) {
-      return Result.failure<PlayData>(response.error ?? new RepositoryError(RepositoryErrorCode.INVALID_RESPONSE, '获取播放地址失败，请稍后重试'));
+      return Result.failure<PlayData>(response.error ?? new RepositoryError(ERROR_CODES.VALIDATION_ERROR, '获取播放地址失败，请稍后重试'));
     }
     const raw = response.data as RawPlayData;
     const out = new PlayData();
@@ -342,7 +325,7 @@ export class ContentRepository {
   private async request(path: string, query: string): Promise<Result<Object>> {
     const url = `${this.baseUrl}${path}${query}`;
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      return Result.failure<Object>(new RepositoryError(RepositoryErrorCode.INVALID_BASE_URL, '服务器地址无效，请在设置中检查'));
+      return Result.failure<Object>(new RepositoryError(ERROR_CODES.VALIDATION_ERROR, '服务器地址无效，请在设置中检查'));
     }
     const httpRequest = http.createHttp();
     try {
@@ -369,26 +352,26 @@ export class ContentRepository {
           return Result.success<Object>(envelope.data);
         }
         if (envelope.ok === false) {
-          const code: string = envelope.error && typeof envelope.error.code === 'string'
-            ? envelope.error.code : 'INTERNAL';
-          const fallback = messageForCode(code);
+          const code: ERROR_CODES = mapErrorCode(
+            envelope.error && typeof envelope.error.code === 'string' ? envelope.error.code : undefined);
+          const fallback = messageForCode(String(code));
           const serverMessage: string = envelope.error && typeof envelope.error.message === 'string'
             ? envelope.error.message : '';
-          return Result.failure<Object>(new RepositoryError(RepositoryErrorCode.SERVER, sanitizeMessage(serverMessage, fallback)));
+          return Result.failure<Object>(new RepositoryError(code, sanitizeMessage(serverMessage, fallback)));
         }
       }
 
       if (statusCode >= 200 && statusCode < 300) {
-        return Result.failure<Object>(new RepositoryError(RepositoryErrorCode.INVALID_RESPONSE, '服务器返回了无法识别的内容'));
+        return Result.failure<Object>(new RepositoryError(ERROR_CODES.VALIDATION_ERROR, '服务器返回了无法识别的内容'));
       }
-      return Result.failure<Object>(new RepositoryError(RepositoryErrorCode.SERVER, messageForHttpStatus(statusCode)));
+      return Result.failure<Object>(new RepositoryError(ERROR_CODES.UPSTREAM_ERROR, messageForHttpStatus(statusCode)));
     } catch (err) {
       // 不向 UI 透传底层错误文本（可能包含完整 URL / 查询参数 / 签名地址）。
       const businessError = err as BusinessError;
       if (businessError && businessError.code === 2300028) {
-        return Result.failure<Object>(new RepositoryError(RepositoryErrorCode.TIMEOUT, '请求超时，请稍后重试'));
+        return Result.failure<Object>(new RepositoryError(ERROR_CODES.TIMEOUT, '请求超时，请稍后重试'));
       }
-      return Result.failure<Object>(new RepositoryError(RepositoryErrorCode.NETWORK, '网络连接失败，请检查网络后重试'));
+      return Result.failure<Object>(new RepositoryError(ERROR_CODES.NETWORK_ERROR, '网络连接失败，请检查网络后重试'));
     } finally {
       httpRequest.destroy();
     }

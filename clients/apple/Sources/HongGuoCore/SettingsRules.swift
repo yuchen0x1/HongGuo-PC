@@ -184,8 +184,10 @@ public enum SettingsRules {
             }
         }
         let joined = normalized.joined(separator: "-")
+        // 对齐 JS normalizeLocale：校验正则作用于小写串；Swift 正则默认大小写敏感，
+        // 直接用 joined 会让 "zh-CN"/"en-US" 等合法 BCP-47 标签被误判为 nil。
         let pattern = "^[a-z]{2,3}(-[a-z0-9]{2,8}){0,3}$"
-        guard joined.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        guard joined.lowercased().range(of: pattern, options: .regularExpression) != nil else { return nil }
         return joined
     }
 

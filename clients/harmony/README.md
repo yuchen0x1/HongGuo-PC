@@ -1,7 +1,7 @@
 # HongGuo HarmonyOS NEXT（ArkTS / ArkUI）源码脚手架
 
-> **状态：源码脚手架（未编译、未在 DevEco Studio 构建、未在真机或模拟器运行、未上架）。**
-> 当前仓库在 Windows 环境编写，没有 DevEco Studio / hvigor / ArkTS 编译器；本目录只保证工程结构与源码可读，
+> **状态：源码与静态门禁完成；未编译、未安装、未在 DevEco Studio 构建、未在真机或模拟器运行、未上架。**
+> 当前仓库在 Windows 环境编写，没有 DevEco Studio / hvigor / ArkTS 编译器；本目录只保证工程结构、源码可读性与共享契约的静态对齐，
 > **不代表 HarmonyOS 已支持**。路线图为 P6，支持矩阵中“HarmonyOS NEXT / 纯血鸿蒙”与“HarmonyOS（Android 兼容版本）”均为“未开始”。
 > 旧版 HarmonyOS 4 及以下的 Android 兼容路径与本目录无关，需另行评估（复用 Android 路径并单独验收；APK 不能冒充 NEXT 支持）。
 
@@ -29,23 +29,37 @@ clients/harmony/
         └── ets/
             ├── entryability/EntryAbility.ets     # UIAbility：onCreate / onWindowStageCreate 加载 pages/Index
             ├── common/Theme.ets                  # 品牌色/间距/圆角/LoadPhase（语义对齐 RED CINEMA）
-            ├── model/Models.ets                  # Series、Episode、LibraryItem、PlaybackProgress、UserSettings 等 + normalize*
+            ├── common/ErrorCodes.ets             # 19 个共享 ERROR_CODES 与默认中文文案（对齐 src/core/result.mjs）
+            ├── model/Models.ets                  # Series、Episode、LibraryItem、PlaybackProgress、SyncChange、DownloadBytes 等 + normalize*
             ├── model/EntityIds.ets               # 与 JS 一致的实体 ID 格式
             ├── model/PlaybackRules.ets           # pickNextEpisode / pickPreviousEpisode / resumePosition / formatDuration
+            ├── model/SyncRules.ets               # 排序/代际/墓碑/快照防复活/下载敏感字段剥离纯规则镜像
             ├── services/ContentRepository.ets    # @ohos.net.http 访问 /api，解析 {ok,data}，返回 Result<T>
             ├── store/LibraryStore.ets            # @ohos.data.preferences 保存 JSON，损坏回退，不含凭据
             └── pages/{Index,SeriesDetail,Player}.ets
 ```
 
-## 在 DevEco Studio 中打开（未在本仓库执行）
+## 与 JS 共享核心的契约核对与修复（静态层面）
 
-1. 安装 DevEco Studio（建议 5.0 及以上，HarmonyOS NEXT API 12 对应 SDK `5.0.0(12)`），在 SDK Manager 中安装对应 API 12 SDK。
+本轮对照 `src/core/{models,settings,playback,result}.mjs`、`src/core/sync/{protocol,conflict}.mjs` 与 `conformance/sync/*.json`：
+
+1. `common/ErrorCodes.ets` 新增锁定的 19 个 `ERROR_CODES`、`mapErrorCode`、`isRetryableErrorCode` 与默认文案；`ContentRepository.ets` 原自定义 `INVALID_BASE_URL` / `INVALID_RESPONSE` / `SERVER_ERROR` 不属于共享契约，已改为 `VALIDATION_ERROR` / `UPSTREAM_ERROR` 并透传服务端契约错误码。
+2. `model/Models.ets`：`DownloadTask.status` 默认值由非契约 `queued` 改为 `pending` 并补齐别名映射；`bytes` 由数字改为 `DownloadBytes { received, total }`；新增 `WatchHistoryEntry`（`progress` 为 `PlaybackProgress` 对象）与 `SyncChange`；`normalizeSettings` 增加与 JS `normalizeLocale` 一致的 BCP-47 校验（原实现仅判非空）；`normalizeEpisode.access` 默认 `unknown`；`sourceIds` 去空白去重。
+3. `model/SyncRules.ets` 新增 `normalizeUpdatedAt`（5 分钟钳制）、UTF-16 码元 `compareUTF16` 与 `compareOps`、`intentTier`、`resolveProgressDecision`（`resetGeneration` 与 `reset > seek/explicit > sample`）、`canReclaimTombstone`（180 天 + 全部未撤销设备 `ackCursor >= dataVersion`）、`shouldDiscardOnSnapshotMissing`（`baseVersion > 0` 丢弃防复活）、`stripDownloadFields`。
+4. 上述文件**仅完成源码与静态门禁对齐**；没有 ArkTS 编译、没有安装/运行、没有 conformance 跨语言验证，NEXT 端同步引擎尚未接入。
+
+## 在 DevEco Studio 中打开与真实下一步构建（未在本仓库执行）
+
+所需环境：DevEco Studio 5.0 及以上、HarmonyOS NEXT API 12 SDK（`5.0.0(12)`）、HarmonyOS NEXT 真机或模拟器、本地签名证书。
+
+1. 安装 DevEco Studio 5.0+，在 SDK Manager 中安装对应 API 12 SDK（`5.0.0(12)`）。
 2. `File > Open` 选择 `clients/harmony` 目录；等待 hvigor 同步。
    - 若本地 DevEco 模板的 hvigor 插件/`modelVersion` 版本与脚手架不同，按 IDE 提示把 `oh-package.json5`、`hvigorfile.ts`、`build-profile.json5` 调整为当前模板版本；
    - 本目录没有提交 `hvigor/`、`oh-package-lock.json5`、`.hvigor/` 等生成物，首次同步会在本机生成。
 3. **签名/证书不提交**：`build-profile.json5` 的 `signingConfigs` 故意为空数组，`products[0].signingConfig` 仅为模板占位 `"default"`。请在 `File > Project Structure > Signing Configs` 使用本地自动签名或调试证书生成配置，证书/密钥库（`.p12`、`.cer`、`.p7b`、`build-profile.json5` 中的本机路径与密码）不得进入仓库；CI 签名应由受控密钥注入。
-4. 模拟器/真机运行：选择 `entry` 模块 → Run。首次运行需在本机生成签名并接受系统调试授权。
-5. 服务器地址：默认 `http://127.0.0.1:8787`，可在应用“设置 > 服务器”中修改（`ContentRepository.setBaseUrl`，仅设备本地配置）。模拟器访问宿主机/真机访问局域网时需改为可访问地址；生产必须 HTTPS。明文 `http://` 需在 `module.json5` 或网络安全配置中按 HarmonyOS 要求显式允许（NEXT 默认可能拦截明文流量，需实测并按官方文档配置，不全局放开）。
+4. 编译 HAP：`Build > Build Module(s) > Build Module 'entry'`（或使用 DevEco 自带 hvigorw 执行 `assembleHap`）；按当前 SDK 修正 ArkTS 严格类型/UI 事件签名诊断。
+5. 模拟器/真机运行：选择 `entry` 模块 → Run。首次运行需在本机生成签名并接受系统调试授权。
+6. 服务器地址：默认 `http://127.0.0.1:8787`，可在应用“设置 > 服务器”中修改（`ContentRepository.setBaseUrl`，仅设备本地配置）。模拟器访问宿主机/真机访问局域网时需改为可访问地址；生产必须 HTTPS。明文 `http://` 需在 `module.json5` 或网络安全配置中按 HarmonyOS 要求显式允许（NEXT 默认可能拦截明文流量，需实测并按官方文档配置，不全局放开）。
 
 ## 权限说明（module.json5）
 

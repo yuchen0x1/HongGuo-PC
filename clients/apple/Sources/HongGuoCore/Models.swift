@@ -173,9 +173,17 @@ extension KeyedDecodingContainer {
         return nil
     }
 
+    /// 字符串数组：对齐 JS uniqueIds（去首尾空白、去空串、按首次出现顺序去重）。
     func hgStringArray(_ key: Key) -> [String] {
-        if let value = try? decodeIfPresent([String].self, forKey: key) { return value }
-        return []
+        guard let value = try? decodeIfPresent([String].self, forKey: key) else { return [] }
+        var output: [String] = []
+        for item in value {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty && !output.contains(trimmed) {
+                output.append(trimmed)
+            }
+        }
+        return output
     }
 
     /// 时间戳（毫秒）：有限非负数原样保留并夹到 8.64e15，其它回退 0（对齐 JS toTimestamp）。
@@ -409,12 +417,13 @@ public struct PlaybackProgress: Codable, Equatable, Hashable, Identifiable, Send
 
 // MARK: - WatchHistoryEntry
 
+/// 观看历史条目：progress 为 PlaybackProgress 对象（对齐 JS normalizeWatchHistoryEntry），不是秒数 Double。
 public struct WatchHistoryEntry: Codable, Equatable, Sendable {
     public var seriesId: String
     public var lastVid: String
     public var lastVidIndex: Int
     public var lastPlayedAt: Double
-    public var progress: Double
+    public var progress: PlaybackProgress
     public var source: String
 
     public init(
@@ -422,8 +431,8 @@ public struct WatchHistoryEntry: Codable, Equatable, Sendable {
         lastVid: String = "",
         lastVidIndex: Int = 0,
         lastPlayedAt: Double = 0,
-        progress: Double = 0,
-        source: String = ""
+        progress: PlaybackProgress = PlaybackProgress(),
+        source: String = "local"
     ) {
         self.seriesId = seriesId
         self.lastVid = lastVid
@@ -441,14 +450,60 @@ public struct WatchHistoryEntry: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         seriesId = c.hgString(.seriesId)
         lastVid = c.hgString(.lastVid)
-        lastVidIndex = c.hgInt(.lastVidIndex)
+        lastVidIndex = c.hgClampedInt(.lastVidIndex, max: 10_000_000)
         lastPlayedAt = c.hgTimestamp(.lastPlayedAt)
-        progress = c.hgDouble(.progress)
-        source = c.hgString(.source)
+        progress = (try? c.decodeIfPresent(PlaybackProgress.self, forKey: .progress)) ?? PlaybackProgress()
+        let rawSource = c.hgString(.source).lowercased()
+        source = rawSource.isEmpty ? "local" : rawSource
     }
 }
 
 // MARK: - DownloadTask
+
+/// 下载字节统计（对齐 JS normalizeDownloadTask.bytes = { received, total }）。
+public struct DownloadBytes: Codable, Equatable, Hashable, Sendable {
+    public var received: Double
+    public var total: Double
+
+    public init(received: Double = 0, total: Double = 0) {
+        let safeReceived = received.isFinite ? max(0, received) : 0
+        let safeTotal = total.isFinite ? max(0, total) : 0
+        let resolvedTotal = safeTotal == 0 && safeReceived > 0 ? safeReceived : safeTotal
+        self.total = resolvedTotal
+        self.received = resolvedTotal > 0 ? min(safeReceived, resolvedTotal) : safeReceived
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case received, total
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let received = c.hgNonNegativeDouble(.received)
+        let total = c.hgNonNegativeDouble(.total)
+        self.init(received: received, total: total)
+    }
+}
+
+/// 下载状态归一化（对齐 JS DOWNLOAD_STATUSES 与 DOWNLOAD_STATUS_ALIASES）。
+public enum DownloadStatus {
+    public static let values: Set<String> = ["pending", "downloading", "paused", "completed", "failed", "cancelled"]
+    public static let aliases: [String: String] = [
+        "queued": "pending", "waiting": "pending",
+        "active": "downloading", "running": "downloading",
+        "stopped": "paused",
+        "done": "completed", "success": "completed", "complete": "completed",
+        "error": "failed", "canceled": "cancelled",
+    ]
+
+    public static func normalize(_ raw: String?) -> String {
+        guard let raw else { return "pending" }
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if text.isEmpty { return "pending" }
+        if values.contains(text) { return text }
+        return aliases[text] ?? "pending"
+    }
+}
 
 public struct DownloadTask: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var id: String
@@ -459,7 +514,7 @@ public struct DownloadTask: Codable, Equatable, Hashable, Identifiable, Sendable
     public var quality: String
     public var status: String
     public var progress: Double
-    public var bytes: Double
+    public var bytes: DownloadBytes
     public var errorCode: String
     /// 平台不透明描述（本地路径、SAF URI、NAS 路径等）；仅本机使用，不进入同步载荷。
     public var destination: String
@@ -475,9 +530,9 @@ public struct DownloadTask: Codable, Equatable, Hashable, Identifiable, Sendable
         vidIndex: Int = 0,
         title: String = "",
         quality: String = "auto",
-        status: String = "queued",
+        status: String = "pending",
         progress: Double = 0,
-        bytes: Double = 0,
+        bytes: DownloadBytes = DownloadBytes(),
         errorCode: String = "",
         destination: String = "",
         attempts: Int = 0,
@@ -491,8 +546,9 @@ public struct DownloadTask: Codable, Equatable, Hashable, Identifiable, Sendable
         self.vidIndex = vidIndex
         self.title = title
         self.quality = quality
-        self.status = status
-        self.progress = progress
+        self.status = DownloadStatus.normalize(status)
+        let safeProgress = progress.isFinite ? min(100, max(0, progress)) : 0
+        self.progress = (safeProgress * 100).rounded() / 100
         self.bytes = bytes
         self.errorCode = errorCode
         self.destination = destination
@@ -513,10 +569,11 @@ public struct DownloadTask: Codable, Equatable, Hashable, Identifiable, Sendable
         episodeVid = c.hgString(.episodeVid)
         vidIndex = c.hgClampedInt(.vidIndex, max: 10_000_000)
         title = c.hgString(.title)
-        quality = c.hgString(.quality)
-        status = c.hgString(.status)
-        progress = min(100, c.hgNonNegativeDouble(.progress))
-        bytes = c.hgDouble(.bytes)
+        quality = SettingsRules.normalizeQuality(c.hgStringOrNil(.quality)) ?? "auto"
+        status = DownloadStatus.normalize(c.hgStringOrNil(.status))
+        let rawProgress = min(100, c.hgNonNegativeDouble(.progress))
+        progress = (rawProgress * 100).rounded() / 100
+        bytes = (try? c.decodeIfPresent(DownloadBytes.self, forKey: .bytes)) ?? DownloadBytes()
         errorCode = c.hgString(.errorCode)
         destination = c.hgString(.destination)
         attempts = c.hgClampedInt(.attempts, max: 1000)

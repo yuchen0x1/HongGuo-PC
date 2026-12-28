@@ -109,6 +109,8 @@ enum RepositoryError: Error, Equatable {
         case "SECURE_STORE_UNAVAILABLE": return "系统安全存储不可用"
         case "PROTOCOL_INCOMPATIBLE": return "协议版本不兼容"
         case "NOT_IMPLEMENTED": return "功能尚未实现"
+        case "CURSOR_EXPIRED": return "同步游标已过期，需要重新获取快照"
+        case "INTERNAL": return "操作失败，请稍后重试"
         default: return "操作失败，请稍后重试"
         }
     }

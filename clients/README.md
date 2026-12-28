@@ -1,6 +1,6 @@
 # HongGuo 原生客户端总览（Android 系 / Apple 系 / HarmonyOS NEXT）
 
-> **统一状态：以下所有原生客户端均为「源码脚手架（未编译、未安装、未实机验证）」。**
+> **统一状态：Apple（iOS/tvOS）与 HarmonyOS NEXT 为「源码与静态门禁完成；未编译、未安装、未实机验证、未上架」；Android 系仍为「源码脚手架（未编译、未安装、未实机验证）」。**
 > 它们是在 Windows 环境编写的结构与规则脚手架，没有在本仓库经过 Gradle / Xcode / DevEco Studio 构建，
 > 没有安装包、没有上架、没有真机验收。**不代表任何平台“已支持/已验收”**。
 > 真实平台状态以 [`docs/platform-support-matrix.md`](../docs/platform-support-matrix.md) 为准；在矩阵达到“完整验收”并完成正式分发前，全部按“未开始/开发中”如实记录。
@@ -35,16 +35,23 @@
 
 - 共享模型、设置白名单、播放规则、同步协议与冲突规则的事实来源是仓库根 `src/core/`（尤其 `src/core/sync`）以及 `conformance/` 下的跨语言一致性夹具。
 - 原生端（Kotlin / Swift / ArkTS）各自镜像了模型字段、实体 ID 格式、设置白名单与部分规则；**原生移植尚未进行跨语言一致性验证**（未运行 `conformance/` 夹具，也没有原生端单测/实机验证）。
+- Apple 与 HarmonyOS NEXT 本轮已按 `src/core/*` 与 `conformance/sync/*.json` 逐项核对并修正静态不一致：`normalizeLocale` 大小写敏感导致合法 BCP-47 标签失效、Swift `String` 规范等价排序与 JS UTF-16 码元总排序不等价、`DownloadTask.status/bytes` 与 `WatchHistoryEntry.progress` 字段形状不符、HarmonyOS 自定义非契约错误码等；详见 `clients/apple/README.md` 与 `clients/harmony/README.md` 的「契约核对与修复」章节。修复仅在源码层面，**未编译、未运行**。
+- 契约表述差异记录：`server/sync/index.mjs:244` 明确 `activeWindowMs` 不参与墓碑回收，回收条件为「180 天 + 全部未撤销设备 `ackCursor >= dataVersion`」；`CONTRACTS.md` §3/§4 中关于活跃窗口的文字描述与服务端实现存在表述差异，原生规则镜像按服务端实现对齐，待后续统一契约文档时收敛。
 - 原生端目前只适合作为后续在对应 IDE 中继续开发与验证的起点：播放、下载、账号、HongGuo Sync（P10）均未接入；各端 README 的“后续验证清单”列出了进入下一阶段前必须完成的真机与商店验证项。
 - 设置与同步边界在各端一致：仅可同步白名单字段（`locale`、`theme`、`playback.autoNext`、`playback.defaultQuality`、`playback.volume`、`downloads.quality`、`notifications.enabled`）进入同步模型；设备本地设置（代理、下载目录、窗口、托盘、GPU 安全模式、缩放等）不进入同步；凭据只允许进入平台安全存储（iOS Keychain / Android Keystore / HarmonyOS 安全存储），失败不降级明文。
 
 ## 静态检查（非编译检查）
 
 ```bash
-node scripts/check-native-apple-harmony.cjs   # Apple + HarmonyOS 脚手架结构/文本断言
+node scripts/check-native-apple-harmony.cjs   # Apple + HarmonyOS 契约/安全/结构静态断言
 ```
 
-该脚本只做文件存在性、JSON/plist XML 可解析性与源码关键字断言，输出会注明 **“static scaffold check only, not compilation”**；通过它不代表可编译、可安装或可用。
+该脚本动态读取 `src/core/*` 与 `conformance/sync/*` 的契约常量，对 Apple / HarmonyOS 做真实静态断言（白名单与错误码一致性、实体 ID 与 `SyncChange` 校验、总排序与 UTF-16 码元比较、墓碑 180 天与全部未撤销设备 ack、快照 `baseVersion > 0` 防复活、下载敏感字段剥离、Info.plist 后台模式仅 audio 与 ATS、Keychain Security API 且无明文回退、module.json5 权限范围、XCTest 用例数量、相对 import 路径可解析等）。输出会注明 **“static scaffold check only, not compilation”**；通过它绝不代表可编译、可安装或可用。
+
+## 下一步真实构建条件（均尚未在 macOS / DevEco Studio 执行）
+
+- Apple：macOS 13.0+ + Xcode 15.0+（Swift 5.9，iOS 16.0+ / tvOS 16.0+ SDK）；先在 `clients/apple` 运行 `swift test` 验证纯 Foundation 规则库与 XCTest（34 个用例），再按 `clients/apple/README.md` 在 Xcode 新建 App target 并入源码、配置 `Info.plist` 与签名。
+- HarmonyOS NEXT：DevEco Studio 5.0+ + HarmonyOS NEXT API 12 SDK（`5.0.0(12)`）+ 本地签名证书；按 `clients/harmony/README.md` 打开工程、完成 hvigor 同步、`Build Module 'entry'`（HAP）并在 NEXT 真机/模拟器运行。
 
 ## 不做的事（本轮边界）
 
