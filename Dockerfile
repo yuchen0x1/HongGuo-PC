@@ -12,7 +12,9 @@ ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
     npm_config_fund=false \
     npm_config_audit=false
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# 现有 package-lock 在 Windows 生成，缺少 Linux 平台的部分可选依赖条目；alpine 的 npm ci 会以此报 EUSAGE。
+# 构建阶段改用 npm install --no-package-lock 解析当前平台依赖树，不写回锁文件，也不影响 CI 锁文件门禁。
+RUN npm install --no-audit --no-fund --no-package-lock
 COPY . .
 RUN npm run build:web
 
@@ -28,7 +30,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # 只安装生产依赖（axios、@xmldom/xmldom 等）；Electron/Electron Builder 属于 devDependencies，不进入运行镜像。
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN npm install --omit=dev --no-audit --no-fund --no-package-lock && npm cache clean --force
 COPY server ./server
 COPY src/core ./src/core
 COPY src/native ./src/native
