@@ -55,9 +55,9 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 <!-- github-release:start -->
 
-**[v6.53](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.53)** · 2026-12-26
+**[v6.55](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.55)** · 2026-12-28
 
-本次更新修复自定义代理的两处实际使用问题：用户名或密码含特殊字符时「测试代理通过但接口与下载认证失败」，以及 SOCKS 代理可保存但接口与下载必败。同时升级网络请求库 axios 修复已知安全漏洞，并修复播放页分隔条在异常丢失鼠标捕获或窗口切换失焦后仍跟随鼠标改变宽度的问题。
+本次更新统一首页与发现页的标题、海报、标签、按钮、进度及加载反馈，并新增可独立查看的剧集详情页。保留原有搜索、直接播放、下载和发现页抽屉操作，支持从详情选集、续播并返回来源页面。
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
