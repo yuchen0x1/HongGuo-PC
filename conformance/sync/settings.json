@@ -1,0 +1,309 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "settings",
+  "description": "settings 白名单字段（locale、theme、playback.autoNext、playback.defaultQuality、playback.volume、downloads.quality、notifications.enabled）逐字段并发合并；设备本地字段（proxy、downloadDirectory、windowBounds、closeToTray、gpuSafeMode、zoomFactor、trayEnabled、deviceLocal）与未知字段忽略且不报错。记录中 fields 统一为扁平点分键。T0=now，T1=now+1000，T1_5=now+1500，T2=now+2000，T3=now+3000。",
+  "cases": [
+    {
+      "name": "settings-create-flattens-nested-and-ignores-device-local",
+      "entity": "settings",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-s1",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": {
+          "locale": "zh-CN",
+          "theme": "dark",
+          "playback": { "autoNext": false, "defaultQuality": "720p", "volume": 1.4 },
+          "downloads": { "quality": "1080p" },
+          "notifications": { "enabled": true },
+          "proxy": "http://127.0.0.1:8080",
+          "downloadDirectory": "D:/downloads",
+          "windowBounds": { "width": 800, "height": 600 },
+          "closeToTray": true
+        },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "locale": "zh-CN",
+          "theme": "dark",
+          "playback.autoNext": false,
+          "playback.defaultQuality": "720p",
+          "playback.volume": 1,
+          "downloads.quality": "1080p",
+          "notifications.enabled": true
+        },
+        "ignoredFields": ["proxy", "downloadDirectory", "windowBounds.width", "windowBounds.height", "closeToTray"]
+      }
+    },
+    {
+      "name": "settings-device-local-only-no-record-created",
+      "entity": "settings",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-s2",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "proxy": "http://local", "closeToTray": false, "deviceLocal": { "a": 1 }, "unknownKey": 1 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_SYNCABLE_FIELDS",
+        "recordNull": true,
+        "ignoredFields": ["proxy", "closeToTray", "deviceLocal.a", "unknownKey"]
+      }
+    },
+    {
+      "name": "settings-per-field-merge-new-field-and-newer-field-win",
+      "entity": "settings",
+      "current": {
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "zh-CN", "playback.volume": 0.8 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-s2",
+        "tombstone": false,
+        "fieldMeta": {
+          "locale": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-s1" },
+          "playback.volume": { "normalizedUpdatedAt": 1790000002000, "deviceId": "dev-a", "opId": "op-s2" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "en-US", "theme": "light" },
+        "baseVersion": 4,
+        "updatedAt": 1790000001500,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "locale": "en-US", "playback.volume": 0.8, "theme": "light" },
+        "changedFields": ["locale", "theme"],
+        "fieldMeta": {
+          "locale": { "normalizedUpdatedAt": 1790000001500, "deviceId": "dev-b", "opId": "op-b1" },
+          "playback.volume": { "normalizedUpdatedAt": 1790000002000, "deviceId": "dev-a", "opId": "op-s2" },
+          "theme": { "normalizedUpdatedAt": 1790000001500, "deviceId": "dev-b", "opId": "op-b1" }
+        }
+      }
+    },
+    {
+      "name": "settings-stale-locale-and-existing-field-meta-blocks-older-write",
+      "entity": "settings",
+      "current": {
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "zh-CN", "playback.volume": 0.8 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-s2",
+        "tombstone": false,
+        "fieldMeta": {
+          "locale": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-s1" },
+          "playback.volume": { "normalizedUpdatedAt": 1790000002000, "deviceId": "dev-a", "opId": "op-s2" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b2",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "fr-FR", "playback": { "volume": 0.1 } },
+        "baseVersion": 4,
+        "updatedAt": 1790000000500,
+        "deviceId": "dev-z",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_FIELDS",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "locale": "zh-CN", "playback.volume": 0.8 },
+        "ignoredFields": ["locale", "playback.volume"],
+        "unchanged": true
+      }
+    },
+    {
+      "name": "settings-causal-update-wins-with-older-timestamp",
+      "entity": "settings",
+      "current": {
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "zh-CN", "theme": "dark" },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-s2",
+        "tombstone": false,
+        "fieldMeta": {
+          "locale": { "normalizedUpdatedAt": 1790000002000, "deviceId": "dev-a", "opId": "op-s2" },
+          "theme": { "normalizedUpdatedAt": 1790000002000, "deviceId": "dev-a", "opId": "op-s2" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b3",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "theme": "light" },
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "locale": "zh-CN", "theme": "light" },
+        "changedFields": ["theme"]
+      }
+    },
+    {
+      "name": "settings-invalid-values-ignored-no-syncable-fields",
+      "entity": "settings",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-s3",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "", "playback": { "volume": "loud" }, "theme": 123 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_SYNCABLE_FIELDS",
+        "recordNull": true,
+        "ignoredFields": ["locale", "playback.volume", "theme"]
+      }
+    },
+    {
+      "name": "settings-tombstone-not-supported",
+      "entity": "settings",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-s4",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "theme": "dark" },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "TOMBSTONE_NOT_SUPPORTED",
+        "recordNull": true
+      }
+    },
+    {
+      "name": "settings-identical-value-newer-op-no-change",
+      "entity": "settings",
+      "current": {
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "zh-CN" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-s5",
+        "tombstone": false,
+        "fieldMeta": {
+          "locale": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-s5" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b4",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "locale": "zh-CN" },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_CHANGE",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "settings-volume-clamped-into-range",
+      "entity": "settings",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-s6",
+        "entity": "settings",
+        "entityId": "settings:user",
+        "fields": { "playback.volume": -0.5 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "playback.volume": 0 }
+      }
+    }
+  ]
+}
