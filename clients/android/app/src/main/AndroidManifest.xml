@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 网络：仅访问用户配置的 HongGuo 服务端（HTTPS，禁止明文）。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+ 媒体通知运行时权限；拒绝时不阻断本地功能，仅系统通知不可见。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Media3 后台播放前台服务（Android 14+ 需声明具体类型）。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- 触屏优先的手机/平板/折叠屏，不要求特定硬件特性。 -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HongGuo"
+        android:usesCleartextTraffic="false">
+
+        <!-- 单 Activity + Compose：窄屏底部导航，宽屏（平板/折叠屏展开）NavigationRail 双栏。
+             声明 configChanges 让折叠/旋转不重建 Activity；即使重建，rememberSaveable 仍可恢复状态。 -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:exported="true"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Media3 后台播放：MediaSessionService 前台服务（foregroundServiceType=mediaPlayback）。 -->
+        <service
+            android:name=".playback.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

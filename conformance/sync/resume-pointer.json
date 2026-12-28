@@ -1,0 +1,418 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "resumePointer",
+  "description": "resumePointer（剧级续播指针，独立于进度）LWW 规则：因果后继直接接受，否则按 (updatedAt, deviceId, opId) 总排序；tombstone 表示清除指针，已删除记录只有 baseVersion >= 删除版本（已观察删除）的写入可恢复。fields={vid,vidIndex,positionSec}。T0=now，T1=now+1000，T2=now+2000，T3=now+3000。",
+  "cases": [
+    {
+      "name": "pointer-create",
+      "entity": "resumePointer",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-r1",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "pointer-causal-successor-wins-with-older-timestamp",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v6", "vidIndex": 6, "positionSec": 0 },
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CAUSAL",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v6", "vidIndex": 6, "positionSec": 0 }
+      }
+    },
+    {
+      "name": "pointer-concurrent-later-timestamp-wins",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b2",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v7", "vidIndex": 7, "positionSec": 5 },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_ORDER",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v7", "vidIndex": 7, "positionSec": 5 }
+      }
+    },
+    {
+      "name": "pointer-concurrent-earlier-timestamp-loses",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b3",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v7", "vidIndex": 7, "positionSec": 5 },
+        "baseVersion": 4,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-z",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_OPERATION",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "pointer-tie-device-id-wins",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b4",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v8", "vidIndex": 8, "positionSec": 1 },
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_ORDER",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v8", "vidIndex": 8, "positionSec": 1 }
+      }
+    },
+    {
+      "name": "pointer-missing-vid-invalid-fields",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b5",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "positionSec": 5 },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "INVALID_FIELDS",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "pointer-extra-field-ignored-known-applied",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b6",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v9", "vidIndex": 9, "positionSec": 2, "futureMinorField": "x" },
+        "baseVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CAUSAL",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v9", "vidIndex": 9, "positionSec": 2 },
+        "ignoredFields": ["futureMinorField"]
+      }
+    },
+    {
+      "name": "pointer-delete-causal-tombstone",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-del",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": {},
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "DELETED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "pointer-delete-concurrent-loses",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-del2",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": {},
+        "baseVersion": 4,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-z",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_OPERATION",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "pointer-update-on-tombstone-unobserved-ignored",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-del",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b7",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v6", "vidIndex": 6, "positionSec": 0 },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000001000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "pointer-update-on-tombstone-observed-restores",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-del",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b8",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v6", "vidIndex": 6, "positionSec": 0 },
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "RESTORED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v6", "vidIndex": 6, "positionSec": 0 },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "pointer-delete-on-tombstone-ignored",
+      "entity": "resumePointer",
+      "current": {
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": { "vid": "v5", "vidIndex": 5, "positionSec": 10 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-del",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b9",
+        "entity": "resumePointer",
+        "entityId": "series:s1:resume",
+        "fields": {},
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "ALREADY_TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000001000,
+        "unchanged": true
+      }
+    }
+  ]
+}

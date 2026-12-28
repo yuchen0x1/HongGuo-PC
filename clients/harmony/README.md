@@ -1,0 +1,77 @@
+# HongGuo HarmonyOS NEXT（ArkTS / ArkUI）源码脚手架
+
+> **状态：源码脚手架（未编译、未在 DevEco Studio 构建、未在真机或模拟器运行、未上架）。**
+> 当前仓库在 Windows 环境编写，没有 DevEco Studio / hvigor / ArkTS 编译器；本目录只保证工程结构与源码可读，
+> **不代表 HarmonyOS 已支持**。路线图为 P6，支持矩阵中“HarmonyOS NEXT / 纯血鸿蒙”与“HarmonyOS（Android 兼容版本）”均为“未开始”。
+> 旧版 HarmonyOS 4 及以下的 Android 兼容路径与本目录无关，需另行评估（复用 Android 路径并单独验收；APK 不能冒充 NEXT 支持）。
+
+## 工程结构（DevEco Studio Stage 模型）
+
+```
+clients/harmony/
+├── AppScope/
+│   ├── app.json5                         # bundleName com.hongguo.harmony、versionCode/Name、图标/名称占位
+│   └── resources/base/element/{string,color}.json
+│   └── resources/base/media/app_icon.png # 纯色占位图标（非最终设计资产）
+├── build-profile.json5                   # products(default) / modules(entry)；signingConfigs 留空
+├── oh-package.json5                      # 依赖最小化为空
+├── hvigorfile.ts                         # 最小占位（appTasks）
+└── entry/
+    ├── build-profile.json5               # stageMode / default target
+    ├── oh-package.json5
+    ├── hvigorfile.ts                     # 最小占位（hapTasks）
+    └── src/main/
+        ├── module.json5                  # entry 模块、EntryAbility、权限（仅 INTERNET + KEEP_BACKGROUND_RUNNING）
+        ├── resources/base/
+        │   ├── element/{string,color}.json
+        │   ├── media/startIcon.png       # 纯色占位图标
+        │   └── profile/main_pages.json   # pages/Index、pages/SeriesDetail、pages/Player
+        └── ets/
+            ├── entryability/EntryAbility.ets     # UIAbility：onCreate / onWindowStageCreate 加载 pages/Index
+            ├── common/Theme.ets                  # 品牌色/间距/圆角/LoadPhase（语义对齐 RED CINEMA）
+            ├── model/Models.ets                  # Series、Episode、LibraryItem、PlaybackProgress、UserSettings 等 + normalize*
+            ├── model/EntityIds.ets               # 与 JS 一致的实体 ID 格式
+            ├── model/PlaybackRules.ets           # pickNextEpisode / pickPreviousEpisode / resumePosition / formatDuration
+            ├── services/ContentRepository.ets    # @ohos.net.http 访问 /api，解析 {ok,data}，返回 Result<T>
+            ├── store/LibraryStore.ets            # @ohos.data.preferences 保存 JSON，损坏回退，不含凭据
+            └── pages/{Index,SeriesDetail,Player}.ets
+```
+
+## 在 DevEco Studio 中打开（未在本仓库执行）
+
+1. 安装 DevEco Studio（建议 5.0 及以上，HarmonyOS NEXT API 12 对应 SDK `5.0.0(12)`），在 SDK Manager 中安装对应 API 12 SDK。
+2. `File > Open` 选择 `clients/harmony` 目录；等待 hvigor 同步。
+   - 若本地 DevEco 模板的 hvigor 插件/`modelVersion` 版本与脚手架不同，按 IDE 提示把 `oh-package.json5`、`hvigorfile.ts`、`build-profile.json5` 调整为当前模板版本；
+   - 本目录没有提交 `hvigor/`、`oh-package-lock.json5`、`.hvigor/` 等生成物，首次同步会在本机生成。
+3. **签名/证书不提交**：`build-profile.json5` 的 `signingConfigs` 故意为空数组，`products[0].signingConfig` 仅为模板占位 `"default"`。请在 `File > Project Structure > Signing Configs` 使用本地自动签名或调试证书生成配置，证书/密钥库（`.p12`、`.cer`、`.p7b`、`build-profile.json5` 中的本机路径与密码）不得进入仓库；CI 签名应由受控密钥注入。
+4. 模拟器/真机运行：选择 `entry` 模块 → Run。首次运行需在本机生成签名并接受系统调试授权。
+5. 服务器地址：默认 `http://127.0.0.1:8787`，可在应用“设置 > 服务器”中修改（`ContentRepository.setBaseUrl`，仅设备本地配置）。模拟器访问宿主机/真机访问局域网时需改为可访问地址；生产必须 HTTPS。明文 `http://` 需在 `module.json5` 或网络安全配置中按 HarmonyOS 要求显式允许（NEXT 默认可能拦截明文流量，需实测并按官方文档配置，不全局放开）。
+
+## 权限说明（module.json5）
+
+| 权限 | 用途 | 说明 |
+| --- | --- | --- |
+| `ohos.permission.INTERNET` | 访问用户配置的 `/api` 服务端（目录/搜索/播放地址） | 必需 |
+| `ohos.permission.KEEP_BACKGROUND_RUNNING` | 为后续后台音频播放预留 | **仅声明权限不等于可后台播放**：还需在 `module.json5` 增加 `backgroundModes: ["audioPlayback"]`、在代码中用 `backgroundTaskManager.startBackgroundRunning` 申请长时任务，并在 AppGallery 上架时接受审核与隐私说明；当前未实现后台播放/长时任务 |
+
+未声明通讯录、定位、相机、麦克风、存储读写等无关权限。
+
+## 安全与数据边界
+
+- 播放地址（`PlayData.sources[].url`，通常带签名/时效）只赋给 `Video` 组件，不写日志、不写入 `preferences`、不进入错误文案；`ContentRepository` 的错误文案为固定中文或经脱敏（`https?://\S+` → `[链接已隐藏]`）。
+- `LibraryStore` 只保存收藏/追剧/管理、播放进度、共享设置、`localActorId`；`localActorId` 不是 HongGuo Sync 的 `deviceId`。
+- 同步令牌、官方账号会话/Cookie 等凭据**不得**写入 `preferences`、文件或日志；应使用系统安全存储（Asset Store Kit / KeyStore 等）。安全存储失败时必须按“不可用”处理（提示重新登录或停止同步），不得降级明文。当前脚手架没有登录/同步页面，因此不保存任何凭据。
+- 不同步、不保存任何 Node/桌面端桥接代码。
+
+## 后续验证清单（均未完成）
+
+- [ ] 在 DevEco Studio 中完成 hvigor 同步与编译（API 12）；按当前 SDK 修正 ArkTS 严格类型/UI 事件签名诊断（尤其 `Video` 回调 `event` 类型与毫秒单位）。
+- [ ] 验证 `ContentRepository` 对真实服务端 `/api` 的信封解析、错误映射与脱敏；明文 HTTP 的网络安全配置。
+- [ ] **NEXT 媒体能力**：`Video` 组件对 HLS（`.m3u8`）/MP4 与常见编码的播放支持、切集、全屏与横竖屏；不支持编码（如 ByteVC2 等）的错误提示；必要时评估 `@ohos.multimedia.media` AVPlayer 替代与后端起播能力。
+- [ ] **后台音频/长时任务**：`backgroundModes` + `backgroundTaskManager` + 审核文案；锁屏/切后台行为；不能把声明权限当作已实现。
+- [ ] **安全存储**：接入 Asset Store Kit / KeyStore 保存同步令牌与账号会话，验证失败不降级、卸载重装与备份行为。
+- [ ] **ArkUI 性能与可达性**：长列表（考虑 `LazyForEach` + `IDataSource`）、大字体/无障碍朗读、深色模式、平板/折叠屏适配（`deviceTypes` 含 phone/tablet）。
+- [ ] **数据持久化**：`preferences` 损坏回退路径、版本迁移（P10 数据迁移设计）、写入失败提示。
+- [ ] **上架**：AppGallery 审核、资质与内容合规、隐私声明、签名/发布流程；HarmonyOS NEXT 与旧版 Android 兼容路径分别登记。
+- [ ] HongGuo Sync（P10）接入与多设备冲突验证；当前“设置”页如实显示“未接入”。
+- [ ] 真机验收并满足支持矩阵规则后，才可更新 `docs/platform-support-matrix.md` 状态。

@@ -1,0 +1,615 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "playbackProgress",
+  "description": "playbackProgress（每集合 (seriesId,vid) 进度）代际与意图优先级规则：resetGeneration 更高且 intent=reset 的新代际覆盖全部旧进度（含 completed，positionSec 归 0）；低代际一律忽略；非 reset 不可提高代际；同代际因果后继接受，并发时 reset > seek/explicit > sample，同为 sample 时 completed:true 优先再总排序，其余总排序；胜者整条记录覆盖。T0=now，T1=now+1000，T2=now+2000，T3=now+3000。",
+  "cases": [
+    {
+      "name": "progress-create-sample",
+      "entity": "playbackProgress",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-p1",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 42.5, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 42.5, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-causal-successor-accepted-with-older-timestamp",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 120, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 130, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CAUSAL",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 130, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-new-generation-reset-overrides-completed",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 299, "durationSec": 300, "completed": true, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a3",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b2",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 50, "durationSec": 300, "completed": true, "intent": "reset", "resetGeneration": 1 },
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "NEW_GENERATION",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 1 }
+      }
+    },
+    {
+      "name": "progress-old-generation-sample-cannot-override-reset",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 1 },
+        "dataVersion": 9,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-reset",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b3",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 299, "durationSec": 300, "completed": true, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 10,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_GENERATION",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 1 },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-old-generation-reset-ignored",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 2 },
+        "dataVersion": 9,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-reset2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b4",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 1 },
+        "baseVersion": 0,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 10,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_GENERATION",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 2 },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-sample-cannot-raise-generation",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 30, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b5",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 60, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 1 },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "GENERATION_NOT_ALLOWED",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-concurrent-seek-beats-sample",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 75, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a3",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b6",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 80, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_INTENT",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 80, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-concurrent-sample-loses-to-seek-even-if-completed",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 80, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b7",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 300, "durationSec": 300, "completed": true, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "INTENT_PRIORITY",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-sample-completed-beats-sample-incomplete",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 50, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a3",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b8",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 300, "durationSec": 300, "completed": true, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_COMPLETED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 300, "durationSec": 300, "completed": true, "intent": "sample", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-sample-incomplete-loses-to-completed-with-later-timestamp",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 300, "durationSec": 300, "completed": true, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b9",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 120, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "COMPLETED_PRIORITY",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-sample-tie-total-order-wins",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 50, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b10",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 60, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_ORDER",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 60, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-sample-tie-total-order-loses",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 50, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b11",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 60, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-z",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_OPERATION",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-same-generation-reset-beats-concurrent-seek",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 200, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a3",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b12",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_INTENT",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-same-generation-seek-loses-to-current-reset",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b13",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 90, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "INTENT_PRIORITY",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-causal-sample-after-reset-accepted",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 0, "durationSec": 300, "completed": false, "intent": "reset", "resetGeneration": 1 },
+        "dataVersion": 9,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-reset",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-a4",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 30, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 1 },
+        "baseVersion": 9,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 10,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CAUSAL",
+        "tombstone": false,
+        "dataVersion": 10,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 30, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 1 }
+      }
+    },
+    {
+      "name": "progress-explicit-and-seek-same-tier-total-order",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 90, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b14",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 100, "durationSec": 300, "completed": false, "intent": "explicit", "resetGeneration": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WON_ORDER",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 100, "durationSec": 300, "completed": false, "intent": "explicit", "resetGeneration": 0 }
+      }
+    },
+    {
+      "name": "progress-tombstone-not-supported",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 30, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b15",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": {},
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "TOMBSTONE_NOT_SUPPORTED",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "progress-unknown-field-ignored-whole-record-replaced",
+      "entity": "playbackProgress",
+      "current": {
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 30, "durationSec": 300, "completed": false, "intent": "sample", "resetGeneration": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b16",
+        "entity": "playbackProgress",
+        "entityId": "series:s1:episode:v3",
+        "fields": { "vid": "v3", "vidIndex": 3, "positionSec": 44, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0, "futureMinorField": true },
+        "baseVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CAUSAL",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "vid": "v3", "vidIndex": 3, "positionSec": 44, "durationSec": 300, "completed": false, "intent": "seek", "resetGeneration": 0 },
+        "ignoredFields": ["futureMinorField"]
+      }
+    }
+  ]
+}

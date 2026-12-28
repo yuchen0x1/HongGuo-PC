@@ -1,0 +1,16 @@
+# Android Studio / Gradle 构建产物（本仓库只提交源码脚手架，不提交构建输出与本机配置）
+.gradle/
+local.properties
+*.iml
+.idea/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.jks
+*.keystore

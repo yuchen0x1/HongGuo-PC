@@ -1,0 +1,379 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "watch",
+  "description": "watch（已观看集数）代际规则：同代际 watched 取并集；清除/标记未看写新代际墓碑（generation+1）；旧代际离线 watched 不复活；清除后重新观看需新代际（通常 generation=current.generation+1）。fields={watched,generation}，tombstone=true 表示已清除。T0=now，T1=now+1000，T2=now+2000，T3=now+3000。",
+  "cases": [
+    {
+      "name": "watch-new-record-generation-zero",
+      "entity": "watch",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-w1",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WATCHED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "watched": true, "generation": 0 },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "same-generation-union-noop",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_CHANGE",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "watched": true, "generation": 0 },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "clear-watched-bumps-generation-to-tombstone",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b2",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 0 },
+        "baseVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CLEARED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": { "watched": false, "generation": 1 },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "watched-false-without-tombstone-is-clear-intent",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b2b",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 0 },
+        "baseVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CLEARED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": { "watched": false, "generation": 1 },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "clear-with-explicit-next-generation",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b3",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 1 },
+        "baseVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CLEARED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": { "watched": false, "generation": 1 },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "old-generation-offline-watched-cannot-resurrect",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 1 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-clr",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b4",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_GENERATION",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000001000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "rewatch-in-cleared-generation-ignored",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 1 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-clr",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b5",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 1 },
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "CLEARED_IN_GENERATION",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000001000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "rewatch-with-next-generation-restores",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 1 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-clr",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b6",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 2 },
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "REWATCHED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "watched": true, "generation": 2 },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "clear-already-cleared-same-generation-noop",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 1 },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-clr",
+        "tombstone": true,
+        "deletedAt": 1790000001000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b7",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 1 },
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_CHANGE",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000001000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "watch-higher-generation-without-clear-advances-generation",
+      "entity": "watch",
+      "current": {
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 0 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a1",
+        "tombstone": false
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b8",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": true, "generation": 1 },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "WATCHED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "watched": true, "generation": 1 }
+      }
+    },
+    {
+      "name": "clear-unknown-record-creates-tombstone-next-generation",
+      "entity": "watch",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-w2",
+        "entity": "watch",
+        "entityId": "watch:s1:v1",
+        "fields": { "watched": false, "generation": 0 },
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": true
+      },
+      "dataVersion": 4,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CLEARED",
+        "tombstone": true,
+        "dataVersion": 4,
+        "recordFields": { "watched": false, "generation": 1 },
+        "deletedAt": 1790000000000
+      }
+    }
+  ]
+}

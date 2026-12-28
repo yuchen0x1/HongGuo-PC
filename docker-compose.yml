@@ -1,0 +1,40 @@
+# HongGuo 无头服务端 Docker Compose（P9 Docker/NAS 基础）。
+# 用法：docker compose up -d --build；详见 docs/docker-nas-deployment.md。
+# 注意：本机无 Docker 环境，本文件仅静态编写、未实际运行验证；需在 CI 或具备 Docker 的主机上验证。
+
+services:
+  hongguo-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hongguo-server:${HONGGUO_TAG:-latest}
+    container_name: ${HONGGUO_CONTAINER_NAME:-hongguo-server}
+    restart: unless-stopped
+    init: true
+    # 与镜像内 USER node（uid/gid 1000）一致；NAS 上绑定挂载时按需调整前请先 chown 目录。
+    user: "${HONGGUO_UID:-1000}:${HONGGUO_GID:-1000}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "${HONGGUO_PORT:-8787}:8787"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      HONGGUO_DATA_DIR: /data
+      # 同步服务的初始化密钥（W5 落地后 /register、/devices/revoke 使用）；留空表示不启用校验。
+      HONGGUO_SETUP_KEY: ${HONGGUO_SETUP_KEY:-}
+      HONGGUO_LOG_LEVEL: ${HONGGUO_LOG_LEVEL:-info}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - hongguo-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/api/health').then(r=>{if(!r.ok)process.exit(1);return r.json();}).then(j=>process.exit(j&&j.ok===true?0:1)).catch(()=>process.exit(1));"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  hongguo-data:

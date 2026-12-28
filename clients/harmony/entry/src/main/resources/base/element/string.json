@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "HongGuo 红果短剧 HarmonyOS NEXT 入口模块（源码脚手架）"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "红果短剧主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "红果短剧"
+    },
+    {
+      "name": "reason_internet",
+      "value": "用于访问您配置的内容服务端，获取目录、搜索结果与播放地址"
+    },
+    {
+      "name": "reason_background_running",
+      "value": "为后续后台音频播放预留（当前版本尚未实现后台播放）"
+    }
+  ]
+}

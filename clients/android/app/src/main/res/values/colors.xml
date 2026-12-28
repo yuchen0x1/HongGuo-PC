@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- RED CINEMA 品牌色（与 DESIGN.md / 跨平台设计 token 对齐） -->
+    <color name="hongguo_accent">#C8383D</color>
+    <color name="hongguo_accent_pressed">#AE2B31</color>
+    <color name="hongguo_canvas_light">#FAF9F7</color>
+    <color name="hongguo_canvas_dark">#121110</color>
+    <color name="hongguo_surface_dark">#1D1B19</color>
+</resources>

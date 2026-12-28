@@ -1,0 +1,575 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "description": "客户端离线队列重基（rebasePending）与重试退避（retryDelay）夹具。快照重基规则见 src/core/sync/client-engine.mjs rebasePending 注释：活跃记录 baseVersion 更新为快照 dataVersion；墓碑记录下，未观察删除（baseVersion < 墓碑 dataVersion）的离线修改/再添加被丢弃（TOMBSTONED），已观察删除的再添加保留；watch 重新观看还需 generation >= 墓碑代际 + 1（否则 CLEARED_GENERATION）；快照中不存在的实体 baseVersion 归零。retryDelay 为确定性算法（指数退避 + 基于 seed/attempt 的抖动，上限 maxMs），expected 与参考实现逐位一致。",
+  "rebasePending": [
+    {
+      "name": "active-record-rebased-to-snapshot-version",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-1",
+          "entity": "library",
+          "entityId": "library:s1",
+          "fields": {
+            "favorite": false
+          },
+          "baseVersion": 2,
+          "updatedAt": 1790000001000,
+          "deviceId": "dev-a",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 12,
+        "records": [
+          {
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "favorite": true
+            },
+            "dataVersion": 7,
+            "updatedAt": 1790000000000,
+            "deviceId": "dev-b",
+            "tombstone": false
+          }
+        ]
+      },
+      "expected": {
+        "pending": [
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-1",
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "favorite": false
+            },
+            "baseVersion": 7,
+            "updatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "tombstone": false
+          }
+        ],
+        "dropped": []
+      }
+    },
+    {
+      "name": "entity-absent-from-snapshot-stale-base-dropped",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-2",
+          "entity": "library",
+          "entityId": "library:s9",
+          "fields": {
+            "favorite": true
+          },
+          "baseVersion": 5,
+          "updatedAt": 1790000001000,
+          "deviceId": "dev-a",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 3,
+        "records": []
+      },
+      "expected": {
+        "pending": [],
+        "dropped": [
+          {
+            "opId": "op-2",
+            "reason": "TOMBSTONED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "entity-absent-from-snapshot-new-entity-kept",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-2n",
+          "entity": "library",
+          "entityId": "library:s9",
+          "fields": {
+            "favorite": true
+          },
+          "baseVersion": 0,
+          "updatedAt": 1790000001000,
+          "deviceId": "dev-a",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 3,
+        "records": []
+      },
+      "expected": {
+        "pending": [
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-2n",
+            "entity": "library",
+            "entityId": "library:s9",
+            "fields": {
+              "favorite": true
+            },
+            "baseVersion": 0,
+            "updatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "tombstone": false
+          }
+        ],
+        "dropped": []
+      }
+    },
+    {
+      "name": "tombstone-blocks-unobserved-offline-update",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-3",
+          "entity": "library",
+          "entityId": "library:s1",
+          "fields": {
+            "favorite": true
+          },
+          "baseVersion": 4,
+          "updatedAt": 1790000002000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 12,
+        "records": [
+          {
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "favorite": false
+            },
+            "dataVersion": 6,
+            "updatedAt": 1790000000000,
+            "deviceId": "dev-a",
+            "tombstone": true,
+            "deletedAt": 1790000000000
+          }
+        ]
+      },
+      "expected": {
+        "pending": [],
+        "dropped": [
+          {
+            "opId": "op-3",
+            "reason": "TOMBSTONED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tombstone-allows-observed-readd",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-4",
+          "entity": "library",
+          "entityId": "library:s1",
+          "fields": {
+            "favorite": true
+          },
+          "baseVersion": 6,
+          "updatedAt": 1790000002000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 12,
+        "records": [
+          {
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "favorite": false
+            },
+            "dataVersion": 6,
+            "updatedAt": 1790000000000,
+            "deviceId": "dev-a",
+            "tombstone": true,
+            "deletedAt": 1790000000000
+          }
+        ]
+      },
+      "expected": {
+        "pending": [
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-4",
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "favorite": true
+            },
+            "baseVersion": 6,
+            "updatedAt": 1790000002000,
+            "deviceId": "dev-b",
+            "tombstone": false
+          }
+        ],
+        "dropped": []
+      }
+    },
+    {
+      "name": "tombstone-keeps-delete-op-rebased",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-5",
+          "entity": "library",
+          "entityId": "library:s1",
+          "fields": {},
+          "baseVersion": 3,
+          "updatedAt": 1790000002000,
+          "deviceId": "dev-b",
+          "tombstone": true
+        }
+      ],
+      "snapshot": {
+        "cursor": 12,
+        "records": [
+          {
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "favorite": false
+            },
+            "dataVersion": 6,
+            "updatedAt": 1790000000000,
+            "deviceId": "dev-a",
+            "tombstone": true,
+            "deletedAt": 1790000000000
+          }
+        ]
+      },
+      "expected": {
+        "pending": [
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-5",
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {},
+            "baseVersion": 6,
+            "updatedAt": 1790000002000,
+            "deviceId": "dev-b",
+            "tombstone": true
+          }
+        ],
+        "dropped": []
+      }
+    },
+    {
+      "name": "watch-rewatch-in-cleared-generation-dropped",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-6",
+          "entity": "watch",
+          "entityId": "watch:s1:v1",
+          "fields": {
+            "watched": true,
+            "generation": 1
+          },
+          "baseVersion": 6,
+          "updatedAt": 1790000002000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 12,
+        "records": [
+          {
+            "entity": "watch",
+            "entityId": "watch:s1:v1",
+            "fields": {
+              "watched": false,
+              "generation": 1
+            },
+            "dataVersion": 6,
+            "updatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "tombstone": true,
+            "deletedAt": 1790000001000
+          }
+        ]
+      },
+      "expected": {
+        "pending": [],
+        "dropped": [
+          {
+            "opId": "op-6",
+            "reason": "CLEARED_GENERATION"
+          }
+        ]
+      }
+    },
+    {
+      "name": "watch-rewatch-next-generation-kept",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-7",
+          "entity": "watch",
+          "entityId": "watch:s1:v1",
+          "fields": {
+            "watched": true,
+            "generation": 2
+          },
+          "baseVersion": 6,
+          "updatedAt": 1790000002000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 12,
+        "records": [
+          {
+            "entity": "watch",
+            "entityId": "watch:s1:v1",
+            "fields": {
+              "watched": false,
+              "generation": 1
+            },
+            "dataVersion": 6,
+            "updatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "tombstone": true,
+            "deletedAt": 1790000001000
+          }
+        ]
+      },
+      "expected": {
+        "pending": [
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-7",
+            "entity": "watch",
+            "entityId": "watch:s1:v1",
+            "fields": {
+              "watched": true,
+              "generation": 2
+            },
+            "baseVersion": 6,
+            "updatedAt": 1790000002000,
+            "deviceId": "dev-b",
+            "tombstone": false
+          }
+        ],
+        "dropped": []
+      }
+    },
+    {
+      "name": "mixed-batch-keeps-rebased-and-new-drops-unobserved-tombstone-stale",
+      "pending": [
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-A",
+          "entity": "library",
+          "entityId": "library:s1",
+          "fields": {
+            "followed": true
+          },
+          "baseVersion": 2,
+          "updatedAt": 1790000001000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        },
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-B",
+          "entity": "library",
+          "entityId": "library:s2",
+          "fields": {
+            "favorite": true
+          },
+          "baseVersion": 1,
+          "updatedAt": 1790000002000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        },
+        {
+          "protocolVersion": "1.0",
+          "opId": "op-C",
+          "entity": "library",
+          "entityId": "library:s3",
+          "fields": {
+            "favorite": true
+          },
+          "baseVersion": 0,
+          "updatedAt": 1790000003000,
+          "deviceId": "dev-b",
+          "tombstone": false
+        }
+      ],
+      "snapshot": {
+        "cursor": 15,
+        "records": [
+          {
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "followed": false
+            },
+            "dataVersion": 7,
+            "updatedAt": 1790000000000,
+            "deviceId": "dev-a",
+            "tombstone": false
+          },
+          {
+            "entity": "library",
+            "entityId": "library:s2",
+            "fields": {
+              "favorite": false
+            },
+            "dataVersion": 9,
+            "updatedAt": 1790000000500,
+            "deviceId": "dev-a",
+            "tombstone": true,
+            "deletedAt": 1790000000500
+          }
+        ]
+      },
+      "expected": {
+        "pending": [
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-A",
+            "entity": "library",
+            "entityId": "library:s1",
+            "fields": {
+              "followed": true
+            },
+            "baseVersion": 7,
+            "updatedAt": 1790000001000,
+            "deviceId": "dev-b",
+            "tombstone": false
+          },
+          {
+            "protocolVersion": "1.0",
+            "opId": "op-C",
+            "entity": "library",
+            "entityId": "library:s3",
+            "fields": {
+              "favorite": true
+            },
+            "baseVersion": 0,
+            "updatedAt": 1790000003000,
+            "deviceId": "dev-b",
+            "tombstone": false
+          }
+        ],
+        "dropped": [
+          {
+            "opId": "op-B",
+            "reason": "TOMBSTONED"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-pending-stays-empty",
+      "pending": [],
+      "snapshot": {
+        "cursor": 5,
+        "records": []
+      },
+      "expected": {
+        "pending": [],
+        "dropped": []
+      }
+    }
+  ],
+  "retryDelay": [
+    {
+      "attempt": 0,
+      "expected": 1238
+    },
+    {
+      "attempt": 0,
+      "options": {
+        "seed": 7
+      },
+      "expected": 1028
+    },
+    {
+      "attempt": 1,
+      "expected": 2203
+    },
+    {
+      "attempt": 2,
+      "expected": 4325
+    },
+    {
+      "attempt": 3,
+      "expected": 8597
+    },
+    {
+      "attempt": 4,
+      "expected": 18782
+    },
+    {
+      "attempt": 5,
+      "expected": 34215
+    },
+    {
+      "attempt": 6,
+      "expected": 60000
+    },
+    {
+      "attempt": 10,
+      "expected": 60000
+    },
+    {
+      "attempt": 30,
+      "expected": 60000
+    },
+    {
+      "attempt": 2,
+      "options": {
+        "baseMs": 500,
+        "maxMs": 10000,
+        "jitter": 0,
+        "seed": 0
+      },
+      "expected": 2000
+    },
+    {
+      "attempt": 2,
+      "options": {
+        "baseMs": 500,
+        "maxMs": 10000,
+        "jitter": 0.5,
+        "seed": 42
+      },
+      "expected": 2639
+    },
+    {
+      "attempt": -1,
+      "expected": 1238
+    },
+    {
+      "attempt": 1.9,
+      "options": {
+        "seed": 3
+      },
+      "expected": 2477
+    }
+  ]
+}

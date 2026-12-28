@@ -1,0 +1,11 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "hongguo-harmony",
+  "version": "0.1.0",
+  "description": "HongGuo HarmonyOS NEXT 客户端源码脚手架（ArkTS/ArkUI，未编译）",
+  "main": "",
+  "author": "",
+  "license": "GPL-3.0",
+  "dependencies": {},
+  "devDependencies": {}
+}

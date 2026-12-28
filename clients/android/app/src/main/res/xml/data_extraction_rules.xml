@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ 备份/设备迁移规则：本机资料库数据不参与云备份与设备间迁移（同步应走 HongGuo Sync）。 -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="hongguo_library.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="hongguo_library.xml" />
+    </device-transfer>
+</data-extraction-rules>

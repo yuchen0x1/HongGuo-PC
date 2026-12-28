@@ -1,0 +1,153 @@
+# 跨平台产物候选（W7）：浏览器构建 + 服务器容器健康检查、Linux 桌面候选、macOS 未签名目录候选。
+# 仅构建并上传 CI artifact；不发布 Release、不签名、不公证。限制说明见 docs/linux-desktop-build.md。
+name: Platform artifacts
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_macos:
+        description: Build the unsigned macOS directory candidate on this manual run (compiles pinned FFmpeg from source)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: platform-artifacts-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  web-and-docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build browser client
+        run: npm run build:web
+      - name: Verify browser build output
+        run: |
+          test -s dist-web/index.html
+          ls -la dist-web
+      - name: Build server container image
+        run: docker build -t hongguo-server:ci .
+      - name: Run container and assert /api/health
+        run: |
+          docker run -d --name hongguo-ci -p 8787:8787 -e HONGGUO_SETUP_KEY=ci-setup-key hongguo-server:ci
+          for attempt in $(seq 1 30); do
+            if body="$(curl -fsS http://127.0.0.1:8787/api/health 2>/dev/null)"; then
+              echo "GET /api/health -> $body"
+              if printf '%s' "$body" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' &&
+                 printf '%s' "$body" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+                echo "health check passed on attempt $attempt"
+                exit 0
+              fi
+            fi
+            sleep 2
+          done
+          echo "health check failed after 30 attempts" >&2
+          exit 1
+      - name: Show container logs
+        if: always()
+        run: docker logs hongguo-ci 2>&1 || true
+      - name: Remove container
+        if: always()
+        run: docker rm -f hongguo-ci >/dev/null 2>&1 || true
+  linux-desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install Linux packaging helpers
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends libarchive-tools rpm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build Linux desktop candidate (AppImage + deb, no bundled FFmpeg)
+        run: npm run build:linux
+      - name: Verify Linux artifacts
+        run: |
+          test -n "$(find dist -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$(find dist -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          ls -lh dist/*.AppImage dist/*.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: true
+          name: hongguo-linux-desktop-candidate
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Linux update metadata when generated
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: true
+          name: hongguo-linux-desktop-metadata
+          path: dist/latest-linux*.yml
+          if-no-files-found: ignore
+          retention-days: 14
+  macos-desktop:
+    # 常规 push/PR 只运行静态配置检查。真实打包（未签名、未公证、仅宿主架构）需手动触发并勾选 build_macos：
+    # scripts/setup-ffmpeg-mac.js 会在 macOS runner 上从固定源码编译 FFmpeg/x264（依赖外网、pkg-config，
+    # 且 arm64 需要 Apple Silicon runner），在 CI 实际验证前不让每次 PR 都承担高成本且可能失败的编译。
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Static desktop configuration check
+        run: node scripts/check-platform-desktop-config.cjs
+      - name: Install locked dependencies
+        if: github.event_name == 'workflow_dispatch' && inputs.build_macos
+        run: npm ci --no-audit --no-fund
+      - name: Build FFmpeg helpers for the runner architecture from pinned source
+        if: github.event_name == 'workflow_dispatch' && inputs.build_macos
+        run: node scripts/setup-ffmpeg-mac.js "$(node -p 'process.arch')"
+      - name: Build unsigned macOS directory candidate
+        if: github.event_name == 'workflow_dispatch' && inputs.build_macos
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm run build:react
+          arch="$(node -p 'process.arch')"
+          npx electron-builder --mac --"$arch" --dir --publish never
+      - name: Archive unsigned .app bundles for artifact upload
+        if: github.event_name == 'workflow_dispatch' && inputs.build_macos
+        run: |
+          mkdir -p dist/macos-candidate
+          for app in dist/mac*/*.app; do
+            [ -d "$app" ] || continue
+            label="$(basename "$(dirname "$app")")"
+            ditto -c -k --sequesterRsrc --keepParent "$app" "dist/macos-candidate/hongguo-macos-unsigned-${label}.zip"
+          done
+          ls -lh dist/macos-candidate
+      - name: Upload unsigned macOS candidate
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.build_macos
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: true
+          name: hongguo-macos-desktop-candidate-unsigned
+          path: dist/macos-candidate/
+          if-no-files-found: error
+          retention-days: 14

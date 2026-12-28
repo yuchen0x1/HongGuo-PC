@@ -1,0 +1,352 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "download",
+  "description": "download（下载任务元数据摘要）：键为 download:<ownerDeviceId>:<taskId>，仅 owner 设备（incoming.deviceId === ownerDeviceId）可写；剥离 destination/path/url/headers/bytesLocal 等本机/敏感字段与一切白名单外字段；只保留 seriesId/episodeVid/vidIndex/title/quality/status/progress/errorCode/completedByDeviceId/createdAt。逐字段合并（因果后继或字段级总排序）。T0=now，T1=now+1000，T2=now+2000，T3=now+3000。",
+  "cases": [
+    {
+      "name": "download-owner-create-strips-local-and-sensitive-fields",
+      "entity": "download",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl1",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": {
+          "seriesId": "s1",
+          "episodeVid": "v1",
+          "vidIndex": 1,
+          "title": "第1集",
+          "quality": "1080p",
+          "status": "completed",
+          "progress": 1,
+          "completedByDeviceId": "dev-a",
+          "createdAt": 1790000000000,
+          "destination": "D:/secret/path.mp4",
+          "path": "/x",
+          "url": "https://signed.example/video.mp4?sig=1",
+          "headers": { "authorization": "Bearer x" },
+          "bytesLocal": 12345,
+          "unknownField": 1
+        },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "seriesId": "s1",
+          "episodeVid": "v1",
+          "vidIndex": 1,
+          "title": "第1集",
+          "quality": "1080p",
+          "status": "completed",
+          "progress": 1,
+          "completedByDeviceId": "dev-a",
+          "createdAt": 1790000000000
+        },
+        "ignoredFields": ["bytesLocal", "destination", "headers", "path", "unknownField", "url"]
+      }
+    },
+    {
+      "name": "download-non-owner-create-ignored",
+      "entity": "download",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl2",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed" },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NOT_OWNER",
+        "recordNull": true
+      }
+    },
+    {
+      "name": "download-non-owner-update-ignored",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed", "progress": 1 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl0",
+        "tombstone": false,
+        "fieldMeta": {
+          "seriesId": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "status": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "progress": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl3",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "status": "failed", "errorCode": "NETWORK" },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NOT_OWNER",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "seriesId": "s1", "status": "completed", "progress": 1 },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "download-owner-causal-merge-adds-error-code",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed", "progress": 1 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl0",
+        "tombstone": false,
+        "fieldMeta": {
+          "seriesId": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "status": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "progress": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl4",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "status": "failed", "errorCode": "NETWORK" },
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "seriesId": "s1", "status": "failed", "progress": 1, "errorCode": "NETWORK" },
+        "changedFields": ["status", "errorCode"]
+      }
+    },
+    {
+      "name": "download-concurrent-stale-fields-and-stripped-sensitive-ignored",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed", "progress": 1 },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl0",
+        "tombstone": false,
+        "fieldMeta": {
+          "seriesId": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "status": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "progress": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl5",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "status": "failed", "progress": 0.5, "url": "https://signed.example/video.mp4" },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_FIELDS",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "seriesId": "s1", "status": "completed", "progress": 1 },
+        "ignoredFields": ["url", "status", "progress"],
+        "unchanged": true
+      }
+    },
+    {
+      "name": "download-tombstone-causal-deletes",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl0",
+        "tombstone": false,
+        "fieldMeta": {
+          "seriesId": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" },
+          "status": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-dl0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl6",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": {},
+        "baseVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": { "seriesId": "s1", "status": "completed" },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "download-update-on-tombstone-unobserved-ignored",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed" },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl6",
+        "tombstone": true,
+        "deletedAt": 1790000000000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl7",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "status": "downloading" },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000000000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "download-readd-observed-restores",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed" },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl6",
+        "tombstone": true,
+        "deletedAt": 1790000000000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl8",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "queued", "progress": 0 },
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "RESTORED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "seriesId": "s1", "status": "queued", "progress": 0 },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "download-delete-on-tombstone-ignored",
+      "entity": "download",
+      "current": {
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": { "seriesId": "s1", "status": "completed" },
+        "dataVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-dl6",
+        "tombstone": true,
+        "deletedAt": 1790000000000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-dl9",
+        "entity": "download",
+        "entityId": "download:dev-a:task-1",
+        "fields": {},
+        "baseVersion": 6,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "ALREADY_TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000000000,
+        "unchanged": true
+      }
+    }
+  ]
+}

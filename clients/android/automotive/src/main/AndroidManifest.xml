@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 仅面向 Android Automotive OS 车辆（Google Play for AAOS 要求声明 automotive 特性）。 -->
+    <uses-feature
+        android:name="android.hardware.type.automotive"
+        android:required="true" />
+
+    <!-- 注意：本模块不声明任何应用类别（例如车载视频类别）——类别可用性须按 Google Play for AAOS、
+         各 OEM 与系统版本做政策评估，评估通过前不声明、不设计绕过 UX 限制的入口。 -->
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HongGuoAutomotive"
+        android:usesCleartextTraffic="false">
+
+        <!-- AAOS 默认没有普通桌面 launcher。本 Activity 不导出、不带 LAUNCHER intent-filter：
+             仅在政策/类别/OEM 审核通过后才补充正式入口（车载 launcher 入口或 Car App Library 入口点）。
+             当前阶段不能由第三方/launcher 直接拉起。 -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:exported="false" />
+    </application>
+
+</manifest>

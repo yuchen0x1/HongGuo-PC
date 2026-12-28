@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  TV Banner 占位（vector，320x180）。上架 Google Play / Amazon Appstore 需要真实 320x180 xhdpi PNG/JPG
+  品牌 Banner（无文字安全区要求见各商店规范），此文件仅用于源码脚手架预览，不能直接用于商店提交。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#121110"
+        android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#C8383D"
+        android:pathData="M0,172h320v8h-320z" />
+    <path
+        android:fillColor="#E0555A"
+        android:pathData="M136,58 L204,90 L136,122 Z" />
+</vector>

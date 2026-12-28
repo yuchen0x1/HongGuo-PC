@@ -1,0 +1,320 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "description": "HongGuo Sync 协议版本协商、时间规范化、操作总排序、实体 ID 构造/解析与变更校验夹具（语言无关，供 Kotlin/Swift/ArkTS/JS 共用）。规则见 src/core/sync/protocol.mjs 顶部 R1-R6。",
+  "negotiation": [
+    {
+      "name": "same-major-same-minor",
+      "client": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": true, "major": 1, "version": "1.0", "minor": 0, "downgraded": false }
+    },
+    {
+      "name": "client-minor-newer-downgraded-minor",
+      "client": { "minMajor": 1, "maxMajor": 1, "version": "1.3" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": true, "major": 1, "version": "1.0", "minor": 0, "downgraded": true }
+    },
+    {
+      "name": "server-minor-newer-negotiates-client-minor",
+      "client": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.4" },
+      "expected": { "compatible": true, "major": 1, "version": "1.0", "minor": 0, "downgraded": false }
+    },
+    {
+      "name": "both-minor-two-select-lower",
+      "client": { "minMajor": 1, "maxMajor": 1, "version": "1.3" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.2" },
+      "expected": { "compatible": true, "major": 1, "version": "1.2", "minor": 2, "downgraded": true }
+    },
+    {
+      "name": "n-minus-one-client-supports-0-and-1",
+      "client": { "minMajor": 0, "maxMajor": 1, "version": "1.0" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": true, "major": 1, "version": "1.0", "minor": 0, "downgraded": false }
+    },
+    {
+      "name": "n-minus-one-server-supports-0-and-1",
+      "client": { "minMajor": 1, "maxMajor": 2, "version": "2.0" },
+      "server": { "minMajor": 0, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": true, "major": 1, "version": "1.0", "minor": 0, "downgraded": false }
+    },
+    {
+      "name": "both-support-two-pick-highest-major",
+      "client": { "minMajor": 1, "maxMajor": 2, "version": "2.0" },
+      "server": { "minMajor": 1, "maxMajor": 2, "version": "2.0" },
+      "expected": { "compatible": true, "major": 2, "version": "2.0", "minor": 0, "downgraded": false }
+    },
+    {
+      "name": "no-overlap-major",
+      "client": { "minMajor": 2, "maxMajor": 3, "version": "2.0" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": false, "code": "PROTOCOL_INCOMPATIBLE" }
+    },
+    {
+      "name": "client-too-old-major-zero",
+      "client": { "minMajor": 0, "maxMajor": 0, "version": "0.9" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": false, "code": "PROTOCOL_INCOMPATIBLE" }
+    },
+    {
+      "name": "malformed-version-string",
+      "client": { "minMajor": 1, "maxMajor": 1, "version": "1" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": false, "code": "PROTOCOL_INCOMPATIBLE" }
+    },
+    {
+      "name": "declared-version-outside-declared-range",
+      "client": { "minMajor": 1, "maxMajor": 1, "version": "2.0" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": false, "code": "PROTOCOL_INCOMPATIBLE" }
+    },
+    {
+      "name": "min-greater-than-max",
+      "client": { "minMajor": 2, "maxMajor": 1, "version": "1.0" },
+      "server": { "minMajor": 1, "maxMajor": 1, "version": "1.0" },
+      "expected": { "compatible": false, "code": "PROTOCOL_INCOMPATIBLE" }
+    }
+  ],
+  "normalizeUpdatedAt": [
+    { "name": "past-timestamp-kept", "updatedAt": 1790000000000, "now": 1790000005000, "maxFutureSkewMs": 300000, "expected": 1790000000000 },
+    { "name": "exact-skew-boundary-kept", "updatedAt": 1790000300000, "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 1790000300000 },
+    { "name": "one-ms-beyond-skew-clamped-to-now", "updatedAt": 1790000300001, "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 1790000000000 },
+    { "name": "default-skew-is-five-minutes", "updatedAt": 1790000300001, "now": 1790000000000, "expected": 1790000000000 },
+    { "name": "negative-clamped-to-zero", "updatedAt": -5, "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 0 },
+    { "name": "zero-stays-zero", "updatedAt": 0, "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 0 },
+    { "name": "null-is-invalid-to-zero", "updatedAt": null, "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 0 },
+    { "name": "numeric-string-is-invalid-to-zero", "updatedAt": "1790000000000", "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 0 },
+    { "name": "huge-future-clamped-to-now", "updatedAt": 9999999999999, "now": 1790000000000, "maxFutureSkewMs": 300000, "expected": 1790000000000 }
+  ],
+  "compareOps": [
+    {
+      "name": "earlier-time-loses-even-with-larger-device-id",
+      "a": { "normalizedUpdatedAt": 1000, "deviceId": "dev-z", "opId": "op-z" },
+      "b": { "normalizedUpdatedAt": 2000, "deviceId": "dev-a", "opId": "op-a" },
+      "expected": -1
+    },
+    {
+      "name": "same-time-larger-device-id-wins",
+      "a": { "normalizedUpdatedAt": 5000, "deviceId": "dev-a", "opId": "op-z" },
+      "b": { "normalizedUpdatedAt": 5000, "deviceId": "dev-b", "opId": "op-a" },
+      "expected": -1
+    },
+    {
+      "name": "same-time-same-device-larger-op-id-wins",
+      "a": { "normalizedUpdatedAt": 5000, "deviceId": "dev-a", "opId": "op-1" },
+      "b": { "normalizedUpdatedAt": 5000, "deviceId": "dev-a", "opId": "op-2" },
+      "expected": -1
+    },
+    {
+      "name": "identical-keys-equal",
+      "a": { "normalizedUpdatedAt": 5000, "deviceId": "dev-a", "opId": "op-1" },
+      "b": { "normalizedUpdatedAt": 5000, "deviceId": "dev-a", "opId": "op-1" },
+      "expected": 0
+    },
+    {
+      "name": "later-time-wins-reversed-argument",
+      "a": { "normalizedUpdatedAt": 6000, "deviceId": "dev-a", "opId": "op-1" },
+      "b": { "normalizedUpdatedAt": 5000, "deviceId": "dev-z", "opId": "op-z" },
+      "expected": 1
+    },
+    {
+      "name": "falls-back-to-updatedAt-when-normalized-missing",
+      "a": { "updatedAt": 7, "deviceId": "dev-b", "opId": "op-1" },
+      "b": { "updatedAt": 9, "deviceId": "dev-a", "opId": "op-1" },
+      "expected": -1
+    }
+  ],
+  "entityIds": [
+    { "name": "library", "builder": "libraryEntityId", "args": ["s1"], "expected": "library:s1", "parsed": { "entity": "library", "seriesId": "s1" } },
+    { "name": "playbackProgress", "builder": "progressEntityId", "args": ["s1", "v3"], "expected": "series:s1:episode:v3", "parsed": { "entity": "playbackProgress", "seriesId": "s1", "vid": "v3" } },
+    { "name": "resumePointer", "builder": "resumePointerEntityId", "args": ["s1"], "expected": "series:s1:resume", "parsed": { "entity": "resumePointer", "seriesId": "s1" } },
+    { "name": "watch", "builder": "watchEntityId", "args": ["s1", "v3"], "expected": "watch:s1:v3", "parsed": { "entity": "watch", "seriesId": "s1", "vid": "v3" } },
+    { "name": "watch-vid-named-resume", "builder": "watchEntityId", "args": ["s1", "resume"], "expected": "watch:s1:resume", "parsed": { "entity": "watch", "seriesId": "s1", "vid": "resume" } },
+    { "name": "settings", "builder": "settingsEntityId", "args": [], "expected": "settings:user", "parsed": { "entity": "settings" } },
+    { "name": "device", "builder": "deviceEntityId", "args": ["dev-a"], "expected": "device:dev-a", "parsed": { "entity": "device", "deviceId": "dev-a" } },
+    { "name": "download", "builder": "downloadEntityId", "args": ["dev-a", "task-1"], "expected": "download:dev-a:task-1", "parsed": { "entity": "download", "ownerDeviceId": "dev-a", "taskId": "task-1" } },
+    { "name": "reject-empty-series-id", "builder": "libraryEntityId", "args": [""], "throws": true },
+    { "name": "reject-colon-in-token", "builder": "progressEntityId", "args": ["s:1", "v1"], "throws": true },
+    { "name": "reject-whitespace-in-token", "builder": "watchEntityId", "args": ["s1", "v 1"], "throws": true },
+    { "name": "parse-empty", "parse": "", "expected": null },
+    { "name": "parse-library-missing-id", "parse": "library:", "expected": null },
+    { "name": "parse-progress-wrong-keyword", "parse": "series:s1:episodes:v1", "expected": null },
+    { "name": "parse-resume-extra-segment", "parse": "series:s1:resume:extra", "expected": null },
+    { "name": "parse-watch-extra-segment", "parse": "watch:s1:v1:extra", "expected": null },
+    { "name": "parse-settings-wrong-user", "parse": "settings:other", "expected": null },
+    { "name": "parse-download-missing-task", "parse": "download:dev-a", "expected": null },
+    { "name": "parse-unknown-prefix", "parse": "bookmark:s1", "expected": null }
+  ],
+  "validateChange": [
+    {
+      "name": "valid-library-change",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-valid",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": { "favorite": true },
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": true }
+    },
+    {
+      "name": "dataVersion-rejected-for-client-payload",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-dv",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": { "favorite": true },
+        "baseVersion": 0,
+        "dataVersion": 7,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "DATA_VERSION_NOT_ALLOWED" }
+    },
+    {
+      "name": "dataVersion-allowed-when-server-opts-in",
+      "allowDataVersion": true,
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-dv2",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": { "favorite": true },
+        "baseVersion": 0,
+        "dataVersion": 7,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": true }
+    },
+    {
+      "name": "entity-id-prefix-mismatch",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-mm",
+        "entity": "library",
+        "entityId": "watch:s1:v1",
+        "fields": {},
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "ENTITY_ID_MISMATCH" }
+    },
+    {
+      "name": "unknown-entity",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-ue",
+        "entity": "bookmark",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "ENTITY_INVALID" }
+    },
+    {
+      "name": "negative-base-version",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-bv",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": -1,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "BASE_VERSION_INVALID" }
+    },
+    {
+      "name": "fields-must-be-plain-object",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-f",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": [],
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "FIELDS_INVALID" }
+    },
+    {
+      "name": "tombstone-must-be-boolean",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-t",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": "false"
+      },
+      "expected": { "valid": false, "error": "TOMBSTONE_INVALID" }
+    },
+    {
+      "name": "updated-at-must-be-finite-number",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-u",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 0,
+        "updatedAt": "1790000000000",
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "UPDATED_AT_INVALID" }
+    },
+    {
+      "name": "empty-op-id",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "   ",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "OP_ID_INVALID" }
+    },
+    {
+      "name": "empty-device-id",
+      "change": {
+        "protocolVersion": "1.0",
+        "opId": "op-dev",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "",
+        "tombstone": false
+      },
+      "expected": { "valid": false, "error": "DEVICE_ID_INVALID" }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">红果短剧（车载）</string>
+
+    <!-- 行驶/UX 限制态 -->
+    <string name="driving_paused_title">行驶中已暂停视频</string>
+    <string name="driving_paused_body">行驶中已暂停视频，请驻车后使用。</string>
+    <string name="driving_paused_detail">驾驶安全优先：车辆非驻车状态或系统 UX 限制激活时，本应用不播放任何音视频，媒体键不能恢复播放。</string>
+
+    <!-- 驻车且未受 UX 限制（占位，无播放器实现） -->
+    <string name="parked_title">已驻车</string>
+    <string name="parked_placeholder_message">驻车视频能力待政策/类别审核接入。</string>
+    <string name="parked_placeholder_detail">当前版本不含视频播放器实现，也不声明车载视频应用类别。只有在完成 Google Play for AAOS、OEM 与系统版本的政策/类别审核后，才会评估接入驻车视频。</string>
+
+    <string name="automotive_policy_note">本页面仅展示安全门状态，不提供播放、下载或登录功能。</string>
+</resources>

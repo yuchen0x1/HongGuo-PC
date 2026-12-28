@@ -1,0 +1,1012 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "library",
+  "description": "library（收藏/追剧/管理）逐字段并发合并、墓碑与再添加规则。now 固定 1790000000000；T0=now，T1=now+1000，T1_5=now+1500，T2=now+2000，T3=now+3000。记录含服务端内部字段 fieldMeta（每字段最后胜出操作键）。",
+  "cases": [
+    {
+      "name": "create-new-record",
+      "entity": "library",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "title": "剧一",
+          "coverUrl": "https://cover.example/1.jpg"
+        },
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": true,
+          "title": "剧一",
+          "coverUrl": "https://cover.example/1.jpg"
+        },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "stale-base-without-current-ignored",
+      "entity": "library",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-stale-base",
+        "entity": "library",
+        "entityId": "library:s7",
+        "fields": {
+          "favorite": true,
+          "title": "删除前离线修改"
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 12,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_BASE",
+        "recordNull": true
+      }
+    },
+    {
+      "name": "create-tombstone-for-unknown-record",
+      "entity": "library",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d0",
+        "entity": "library",
+        "entityId": "library:s9",
+        "fields": {
+          "favorite": false
+        },
+        "baseVersion": 0,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": true
+      },
+      "dataVersion": 1,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 1,
+        "recordFields": {
+          "favorite": false
+        },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "causal-update-wins-even-with-older-timestamp",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false,
+          "title": "新标题"
+        },
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": false,
+          "followed": false,
+          "title": "新标题"
+        },
+        "changedFields": [
+          "favorite",
+          "title"
+        ],
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "causal-noop-identical-value-ignored",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b2",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_CHANGE",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "concurrent-different-fields-merge",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "followed": true
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": true,
+          "followed": true,
+          "title": "旧标题"
+        },
+        "changedFields": [
+          "followed"
+        ],
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000003000,
+            "deviceId": "dev-b",
+            "opId": "op-b1"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "concurrent-same-field-wins-via-field-meta-not-record-op",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000001500,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": false,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "changedFields": [
+          "favorite"
+        ],
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001500,
+            "deviceId": "dev-b",
+            "opId": "op-b1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      }
+    },
+    {
+      "name": "concurrent-same-field-earlier-loses-stale-fields",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_FIELDS",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "ignoredFields": [
+          "favorite"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "name": "concurrent-tie-larger-device-id-wins",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-1",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-1"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-0",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": false
+        },
+        "changedFields": [
+          "favorite"
+        ],
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-b",
+            "opId": "op-0"
+          }
+        }
+      }
+    },
+    {
+      "name": "concurrent-tie-same-device-larger-op-id-wins",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-1",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-1"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-2",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": false
+        },
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-2"
+          }
+        }
+      }
+    },
+    {
+      "name": "concurrent-identical-value-no-version-bump",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-1",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-1"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-9",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_CHANGE",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": {
+          "favorite": true
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "delete-causal-tombstones-keeping-fields",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-del",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "delete-concurrent-loses-to-newer-record-op",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-z1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 4,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-z",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "DELETE_STALE",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": {
+          "favorite": true
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "delete-concurrent-wins-by-device-id-tiebreak",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-z1",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-z",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": true
+        },
+        "deletedAt": 1790000000000
+      }
+    },
+    {
+      "name": "offline-update-based-before-delete-cannot-resurrect",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 6,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-del",
+        "tombstone": true,
+        "deletedAt": 1790000000000,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b3",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "title": "离线标题"
+        },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000000000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "readd-after-observed-delete-restores",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 6,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-del",
+        "tombstone": true,
+        "deletedAt": 1790000000000,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b4",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false
+        },
+        "baseVersion": 6,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "RESTORED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": true,
+          "followed": false
+        },
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-b",
+            "opId": "op-b4"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-b",
+            "opId": "op-b4"
+          }
+        },
+        "deletedAt": null
+      }
+    },
+    {
+      "name": "delete-on-already-tombstoned-ignored",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 6,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-del",
+        "tombstone": true,
+        "deletedAt": 1790000000000
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b5",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {},
+        "baseVersion": 6,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-b",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "ALREADY_TOMBSTONED",
+        "tombstone": true,
+        "dataVersion": 6,
+        "deletedAt": 1790000000000,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "unknown-field-ignored-known-field-applied",
+      "entity": "library",
+      "current": {
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": true,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "dataVersion": 5,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-a2",
+        "tombstone": false,
+        "fieldMeta": {
+          "favorite": {
+            "normalizedUpdatedAt": 1790000001000,
+            "deviceId": "dev-a",
+            "opId": "op-a1"
+          },
+          "followed": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          },
+          "title": {
+            "normalizedUpdatedAt": 1790000002000,
+            "deviceId": "dev-a",
+            "opId": "op-a2"
+          }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-b7",
+        "entity": "library",
+        "entityId": "library:s1",
+        "fields": {
+          "favorite": false,
+          "futureMinorField": {
+            "x": 1
+          }
+        },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": {
+          "favorite": false,
+          "followed": false,
+          "title": "旧标题"
+        },
+        "ignoredFields": [
+          "futureMinorField"
+        ],
+        "changedFields": [
+          "favorite"
+        ]
+      }
+    }
+  ]
+}

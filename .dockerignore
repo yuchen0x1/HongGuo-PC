@@ -1,0 +1,24 @@
+# Docker 构建上下文排除项（保留 web/、src/、server/、package*.json，供镜像构建使用）。
+.git
+.gitignore
+.github
+.local
+.workbuddy
+.impeccable
+.vscode
+.idea
+node_modules
+**/node_modules
+backups
+repo
+dist
+dist-*
+release
+build
+clients
+scripts
+docs
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

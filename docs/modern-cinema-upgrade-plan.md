@@ -1,6 +1,6 @@
 # 红果短剧 Modern Cinema 升级计划与 S3 跨平台约束
 
-> 现行索引（2026-12-28）：正式版为 6.55（`v6.55`，冻结源码 `c9872b04`）；S2.1/S2.2 已实现并随 6.55 发行，历史验收原文保留在第 12/13 节。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。源码审计快照为 `a865fd8`。**第 14 节是 S3 当前规划与硬门槛，尚未开始全页面重写；第 0/1/4/8–11 节保留阶段一历史记录，不代表当前未完成项或最新实测。** 架构/Sync/平台选择分别以 [跨平台架构](cross-platform-architecture.md)、[路线图](platform-roadmap.md)、[支持矩阵](platform-support-matrix.md) 为单一规范。
+> 现行索引（2026-12-28）：正式版为 6.55（`v6.55`，冻结源码 `c9872b04`）；S2.1/S2.2 已实现并随 6.55 发行，历史验收原文保留在第 12/13 节。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。源码审计快照为 `a865fd8`。**6.56 为跨平台实施 Wave 1 候选**（`6.56.0`，待 CI/发布，回执见 [release-6.56.md](release-6.56.md)）：已新增共享核心、服务契约与 Electron 适配、Sync 参考实现、无头服务端、Web/PWA 原型与原生源码脚手架，**均未接入现有桌面界面**，S3 全页面重写仍未开始（第 14 节规划与硬门槛继续有效，实施记录见第 15 节）。第 0/1/4/8–11 节保留阶段一历史记录，不代表当前未完成项或最新实测。架构/Sync/平台选择分别以 [跨平台架构](cross-platform-architecture.md)、[路线图](platform-roadmap.md)、[支持矩阵](platform-support-matrix.md) 为单一规范。
 
 ## 阶段一原始记录（历史，2026-12-27）
 
@@ -158,9 +158,9 @@ S3 不改变 `data.json`、下载任务、账号密文、更新清单的字段�
 
 ---
 
-## 5. HongGuo Sync 规范索引（v0 设计，未实施）
+## 5. HongGuo Sync 规范索引（v1 参考实现已落地，未接入客户端）
 
-唯一规范为 [cross-platform-architecture.md 第 4 节](cross-platform-architecture.md)：稳定实体键/操作幂等键、基线与服务端游标、墓碑双条件回收及过期快照重基、进度 reset 代际优先顺序、账户队列隔离、安全存储失败降级、N/N-1 主版本兼容。不同步媒体本体/路径/签名地址，不用官方 Cookie 当 Sync 凭据。
+唯一规范为 [cross-platform-architecture.md 第 4 节](cross-platform-architecture.md)：稳定实体键/操作幂等键、基线与服务端游标、墓碑双条件回收及过期快照重基、进度 reset 代际优先顺序、账户队列隔离、安全存储失败降级、N/N-1 主版本兼容。不同步媒体本体/路径/签名地址，不用官方 Cookie 当 Sync 凭据。6.56 已新增 `src/core/sync`、`server/sync` 与 `conformance/sync` JS 参考实现（60 项测试通过），但未接入任何客户端界面、无 TLS/限流/多用户，尚不可用。
 
 P3–P9 先完成本地能力和 Sync 契约预留，P10 再启用服务与引擎并逐端补验收；本节不再维护第二套 `rev/Lamport` 或明文设备 ID 文件规则。
 
@@ -168,7 +168,7 @@ P3–P9 先完成本地能力和 Sync 契约预留，P10 再启用服务与引�
 
 ## 6. 多平台规范索引（取代阶段一简表）
 
-平台范围、P0–P10 顺序及退出条件以 [platform-roadmap.md](platform-roadmap.md) 为准；真实支持状态以 [platform-support-matrix.md](platform-support-matrix.md) 为准；技术候选/适配端口/官方依据见 [cross-platform-architecture.md 第 5/6/10 节](cross-platform-architecture.md)。Windows 保留 Electron + React，其余平台不强制统一语言/UI。
+平台范围、P0–P10 顺序及退出条件以 [platform-roadmap.md](platform-roadmap.md) 为准；真实支持状态以 [platform-support-matrix.md](platform-support-matrix.md) 为准；技术候选/适配端口/6.56 实现快照/官方依据见 [cross-platform-architecture.md 第 5/6/10/11 节](cross-platform-architecture.md)。Windows 保留 Electron + React，其余平台不强制统一语言/UI。
 
 覆盖 Windows 10/11、Linux Ubuntu/Debian/Fedora/Arch 等、macOS Intel/Apple Silicon、Android 手机/平板/折叠屏、iPhone/iPad、HarmonyOS 按版本、Android TV/Google TV/Fire TV/Apple TV、Android Automotive、Web/PWA、Docker/NAS；智能手表不开发。TV 有独立 10 英尺首页与焦点系统；车载按 OEM/类别/审核评估驻车视频并严格执行 UX 限制；Web 保留浏览/按能力播放/未来同步，不能缩成“仅资料管理”；移动/服务端有各自安全存储与生命周期。框架原型通过前均为候选，不把框架支持冒充本产品支持。
 
@@ -180,10 +180,10 @@ P3–P9 先完成本地能力和 Sync 契约预留，P10 再启用服务与引�
 |---|---|---|---|
 | S1 审计与计划 | 本文档 + 可复现基线 | 807 单测 + 124 平台检查 + 构建通过 | **已完成** |
 | S2 回归基线与设计系统 | S2.1：token 语义层 + 12 个基础组件 + 路由表 + 独立详情页；S2.2：首页、发现和详情接入与真实窗口验收 | 旧页面回归全绿 + 浅/深两套主题验证 | S2.2 已完成；其他页面接入归后续S3，详见第13节 |
-| S3 逐页面重构 | 既有九大页面域增量改造（详情已存在）+ 服务/纯模型按需包装，详见第14节 | 新改文件零平台违规；每页对应测试/真实交互验收 | 全页面重构未开始；静态边界门禁已建立并接入`npm test` |
+| S3 逐页面重构 | 既有九大页面域增量改造（详情已存在）+ 服务/纯模型按需包装，详见第14节 | 新改文件零平台违规；每页对应测试/真实交互验收 | 全页面重构未开始；静态边界门禁已接入`npm test`；6.56 已建立共享核心与服务层候选实现但未接入旧页面（第15节） |
 | S4 业务架构深拆（历史编号） | 原蓝本后续深拆，不阻碍 S3 先按服务边界包装现有 IPC；不一次性搬迁主进程 | 另立范围与兼容迁移批准门，不能用 S4 未开始豁免 S3 | 未开始 |
-| S5 多平台客户端（历史编号） | 执行 P1–P9，不跳过 Linux/macOS/TV/鸿蒙/车载 | 每平台按支持矩阵逐级证据，不以 Sync 尚未完成阻塞本地首版 | 未开始 |
-| S6 多端同步（历史编号） | 对应 P10；以架构第4节为唯一规范 | 冲突/离线/安全/兼容及逐端同步验收 | 未开始 |
+| S5 多平台客户端（历史编号） | 执行 P1–P9，不跳过 Linux/macOS/TV/鸿蒙/车载 | 每平台按支持矩阵逐级证据，不以 Sync 尚未完成阻塞本地首版 | 6.56 Wave 1 进入“开发中”：Web/PWA 原型、无头服务端与 Docker 模板、原生源码脚手架、Linux/macOS 构建配置；未构建/未编译/未实机/未发布 |
+| S6 多端同步（历史编号） | 对应 P10；以架构第4节为唯一规范 | 冲突/离线/安全/兼容及逐端同步验收 | 6.56 交付 JS 参考实现与测试（60 项），未接入客户端、无 TLS/限流/多用户，仍为开发中 |
 | S7 构建与真实验收（历史编号） | 每阶段均执行本阶段门禁，不推迟到最后才验收 | 候选/安装/实播按层级分别登记 | 持续；不能覆盖第12/13节的已完成证据 |
 
 ---
@@ -220,7 +220,7 @@ P3–P9 先完成本地能力和 Sync 契约预留，P10 再启用服务与引�
 
 ## 9. 版本与发行
 
-- 当前正式版 `6.55.0`（2026-12-28 发布，冻结源码 `c9872b04`）。本轮 bump 到 `6.55.0` 时 `previousRelease` 保持真实上一正式版 `6.53.0`；下一轮 bump 到 `6.56.0` 时必须改为 `6.55.0`（SHA-256 `a59221d77c6bade6fa949db7b30ef3b1b1e31a3e7d9ca10051988808d4d8fb44`）。
+- 当前正式版 `6.55.0`（2026-12-28 发布，冻结源码 `c9872b04`）。6.56 候选已将产品版本 bump 到 `6.56.0`，`previousRelease` 改为真实上一正式版 `6.55.0`（SHA-256 `a59221d77c6bade6fa949db7b30ef3b1b1e31a3e7d9ca10051988808d4d8fb44`）；发布结果待回执回填。
 - 发行资产仍保持 Windows x64 安装 EXE 与 `latest.yml` 一一对应；历史资产不删除、不覆盖。
 - 每个平台单独登记发行状态；已上线平台需跟进 Windows 电脑版版本号。
 - 统一版本号、能力位、数据协议版本三者对齐。
@@ -389,7 +389,7 @@ P3–P9 先完成本地能力和 Sync 契约预留，P10 再启用服务与引�
 
 ## 14. S3：Windows 全页面重构与跨平台硬约束（现行基准）
 
-更新时间：2026-12-28。S2.1/S2.2 历史验收保留在第12/13节；本节融合原 S3 草稿，取代旧架构/Sync/平台简表的并行规范。当前正式版6.55（冻结源码`c9872b04`）；S3全页面重写未开始；边界守卫已落地并随6.55发行（扫描77文件、冻结38旧文件、26项规则自测）。`src/core`/`src/services`/`src/platform/electron` 仍是按需建设目标，不冒称已实现。
+更新时间：2026-12-28。S2.1/S2.2 历史验收保留在第12/13节；本节融合原 S3 草稿，取代旧架构/Sync/平台简表的并行规范。当前正式版6.55（冻结源码`c9872b04`）；S3全页面重写未开始；边界守卫已落地并随6.55发行，6.56 复跑为扫描97文件、冻结38旧文件、0新增/改动违规、26项规则自测。6.56 已建立 `src/core`（纯 ESM 共享核心）、`src/services` + `src/platform/{contracts,electron}`（服务契约与 Electron 适配）并提供单测，**尚未接入现有桌面界面**；`main.js`/`preload.js`/旧页面未改（第15节）。
 
 ### 14.1 目标、范围与不变量
 
@@ -397,7 +397,7 @@ S3 在保留 Windows x64 功能、数据、安全与更新链路的前提下，�
 
 范围：发现/片单/搜索/详情/播放器/下载/NAS/剧库/记录/日历/账号/设置/更新/诊断/弹窗；共享壳层、语义令牌、服务契约、纯模型、焦点和错误状态；每个工作包配契约/单元/行为与视觉验收。
 
-明确不做：其他平台客户端、一次性主进程拆分、桌面技术栈替换、新UI框架依赖、取源算法/授权/签名/播放画像改变。现有 `preload.js`/IPC、`data.json`/会话/任务语义、NSIS/更新链、安全校验保持；新增持久化字段与迁移另设批准门，不能顺手改格式。S3不实现移动/TV/车载布局，不改变其他平台“未开始”。
+明确不做：其他平台客户端（6.56 Wave 1 的共享基础与源码脚手架不改变桌面范围，见第15节）、一次性主进程拆分、桌面技术栈替换、新UI框架依赖、取源算法/授权/签名/播放画像改变。现有 `preload.js`/IPC、`data.json`/会话/任务语义、NSIS/更新链、安全校验保持；新增持久化字段与迁移另设批准门，不能顺手改格式。S3不实现移动/TV/车载布局，也不因 Wave 1 源码存在而将其他平台阶段升级为已支持。
 
 ### 14.2 当前页面与组件工作包
 
@@ -431,7 +431,7 @@ S3 在保留 Windows x64 功能、数据、安全与更新链路的前提下，�
 
 ### 14.4 渐进实施与边界守卫
 
-- 目标目录按S3实际需要建立：`src/core/`纯模型/选择器/规则/错误码/迁移函数；`src/services/`契约/Hook/业务用例；`src/platform/electron/`包装旧桥；`src/platform/contracts/`、`types/`、`interfaces/`仅纯契约。不整体搬main.js，不把业务逻辑塞入适配器。
+- 目标目录按S3实际需要建立：`src/core/`纯模型/选择器/规则/错误码/迁移函数；`src/services/`契约/Hook/业务用例；`src/platform/electron/`包装旧桥；`src/platform/contracts/`、`types/`、`interfaces/`仅纯契约。不整体搬main.js，不把业务逻辑塞入适配器。6.56 已建立 `src/core`、`src/services`、`src/platform/contracts`、`src/platform/electron` 并提供单测（第15节），但旧页面尚未改为经服务访问，S3 迁移仍按工作包逐个接入。
 - `scripts/check-platform-boundaries.cjs`与`scripts/platform-boundary-baseline.json`为本轮新增静态门禁。扫描`src`非native/store/测试的JS/JSX/MJS/CJS/TS/TSX（含ui/pages/helpers/core/services、未挂载页面）并追踪本地间接依赖；main/preload/native/store仅按既有主进程边界保留，不是前端绕行目录。实测扫描77文件、冻结38个既有违规文件；规则用esbuild解析并追踪类型导入，26项正反/CRLF/依赖/别名自测通过；新增文件与改动旧文件均实测会被拦截。
 - baseline冻结既有违规文件SHA-256及违规清单。**只有字节未修改旧文件可暂留；任何新建、移动改名、改造文件必须零违规**，不能通过删一处加一处净零、改行号/别名/搬helper绕过。删除违规后的干净文件可移出清单；不得自动重生成baseline“认领”新违规。基线变更须显式评审与迁移证据。
 - `src/main.jsx`仅可导入具体适配器用于composition，不豁免自身Node/桥；`App.jsx`与其他组件相同。纯契约目录仍禁Node/桥，跨层重导出按依赖图追踪。静态分析有局限，生成代码/动态路径等不能当成绕行许可，需人工评审。
@@ -448,7 +448,7 @@ S3 在保留 Windows x64 功能、数据、安全与更新链路的前提下，�
 
 | 阶段 | 交付 | 退出条件 |
 | --- | --- | --- |
-| S3.0 基线与契约 | 承接S2.2页面/截图/行为，补齐状态；静态边界门禁/冻结清单；core/服务/适配映射与错误码清单 | 静态门禁及正反例可运行；新改零违规；契约实现仍未完成项显式列出；范围评审 |
+| S3.0 基线与契约 | 承接S2.2页面/截图/行为，补齐状态；静态边界门禁/冻结清单；core/服务/适配映射与错误码清单 | 静态门禁及正反例可运行；新改零违规；契约实现仍未完成项显式列出；范围评审（6.56：共享核心/服务契约/Electron 映射与单测已就绪，静态门禁 97 文件/0 违规；旧页面尚未接入，状态/截图补齐未完成） |
 | S3.1 设计系统与壳层 | 复用12基础组件；按13.6先评估已有Modal/Sheet/菜单/Toast，不重造；标题栏/侧栏/页面框架 | 浅深/窄窗/缩放、键盘/焦点、窗口集成与快捷键不回归 |
 | S3.2 发现、片单与详情 | 对已接入S2页做服务化及剩余片单/来源视图 | 真接口/缓存/分页/取消/锁定/返回来源一致，失败可恢复 |
 | S3.3 搜索、下载与NAS | 搜索筛选/详情下载/三级任务/批量/NAS | 多来源/排序/补搜/任务状态/重试/删除/合并/路径归属回归 |
@@ -479,3 +479,25 @@ S3 在保留 Windows x64 功能、数据、安全与更新链路的前提下，�
 | 平台或同步范围蔓延 | P1–P10按阶段门，P3–P9预留Sync但不依赖其发布，P10后逐端启用；只规划不跨平台重写 |
 
 S3产物是Linux/macOS桌面和Web等后续平台的前置资产，不是支持证明。iOS不可复用Node/任意子进程但可另评估FFmpeg库；TV用专用焦点/首页；AAOS按驻车视频类别及UX限制；HarmonyOS按系统版本及候选工具链独立评估。所有平台继续共享模型/协议/错误/品牌，而非同一UI或二进制；智能手表不开发。
+
+---
+
+## 15. 6.56 Wave 1 跨平台实施记录（2026-12-28，候选）
+
+本节记录 6.56 候选在 S3 边界内新增的共享代码与验证，不代表 S3 页面迁移或任何非 Windows 平台已支持。状态与发布结果以 [release-6.56.md](release-6.56.md)、[platform-support-matrix.md](platform-support-matrix.md) 为准。
+
+### 15.1 已落地
+
+- **共享核心**：`src/core/` 纯 ESM 模块（`result`、`version`、`models`、`library`、`playback`、`downloads`、`settings`、`search`、`update-policy`、`logging`、`capabilities`、`sync/`）；84 项核心测试 + 43 项同步核心测试通过；不依赖 Node/浏览器全局。
+- **服务契约与 Electron 适配**：`src/platform/contracts/`（11 域 31 方法、12 事件、12 端口与能力键）、`src/platform/electron/`（旧 `electronAPI` 返回值/错误/取消/事件统一信封，27/31 方法映射真实 API，4 个无对应实现显式返回不可用/占位）、`src/services/app-services.mjs`；40 项测试通过。**未改 `main.js`、`preload.js`、`src/main.jsx`、`App.jsx` 或既有页面。**
+- **Sync 参考实现**：`src/core/sync/`（协议、冲突、客户端引擎）、`server/sync/`（单用户单命名空间原型）、`conformance/sync/`；60 项测试通过（含 17 项真实 HTTP e2e）；未接客户端、无 TLS/限流/多用户。
+- **无头服务端与 Web/PWA**：`server/`、`Dockerfile`、`docker-compose.yml`（28 项服务端测试 + 本机 HTTP 冒烟）；`web/` React 原型（70 单元 + 49 项构建/PWA/静态检查，`dist-web` 构建通过，Electron 无头冒烟）；未在真实浏览器矩阵/真实媒体验证，Web 未接 Sync、无本地下载。
+- **原生源码脚手架与桌面构建配置**：`clients/android`、`clients/apple`、`clients/harmony` 仅静态结构检查，**未编译、未安装、未实机**；`package.json` 新增 `build:linux`/`build.linux`、`build:web`/`dev:web`/`start:server`，`.github/workflows/platform-artifacts.yml` 提供 Linux 工件/Web+Docker 构建 job 与 macOS 手动开关；本机无 Docker/Gradle/Xcode/DevEco，未构建桌面新包。
+- **静态门禁**：`check-platform-boundaries` 复跑扫描 97 文件、冻结 38 旧文件、0 新增/改动违规、26 项规则自测通过；新增检查脚本（8 个）全部接入 `npm test`，平台检查 129→137。
+
+### 15.2 未做与限制（不得写成完成）
+
+- S3 页面迁移、旧桥退场、业务层接入 UI、数据格式迁移均未开始；S3.0 的“状态/截图补齐”仍待做。
+- 原生端未消费 `conformance/sync` 夹具，无编译/单测执行环境、无签名/商店/安装包；`:automotive` 无播放器；Android 播放器未接后台服务。
+- Docker 镜像未实际构建/运行；Linux/macOS 包未构建；Web 未真实浏览器/真机/真实媒体验收；同步未真实多设备/HTTPS 部署联调。
+- 上游搜索本机 HTTP 444，真实内容与媒体未验证；npm audit 本轮未取得结果。

@@ -1,7 +1,7 @@
 # HongGuo 多平台产品路线图
 
 更新日期：2026-12-28（北京时间）。
-当前正式版本为 6.55（`v6.55`，2026-12-28 发布，冻结源码 `c9872b04`，Windows x64）；`v6.54` 已冻结但候选失败、未发布，标签不移动。S2.1/S2.2 与平台规划/守卫均随 6.55 发行，审计快照 `a865fd8`。
+当前正式版本为 6.55（`v6.55`，2026-12-28 发布，冻结源码 `c9872b04`，Windows x64）；`v6.54` 已冻结但候选失败、未发布，标签不移动。**6.56 为跨平台实施 Wave 1 候选**（`6.56.0`，共享核心/服务契约与 Electron 适配/Sync 参考实现/无头服务端/Web-PWA 原型/原生源码脚手架/Linux-macOS 构建配置；待同提交 CI 与发布，回执见 [release-6.56.md](release-6.56.md)）。S2.1/S2.2 与平台规划/守卫随 6.55 发行，审计快照 `a865fd8`。
 配套文档：[跨平台架构](cross-platform-architecture.md) · [平台支持矩阵](platform-support-matrix.md) · [S3 现代影院升级计划](modern-cinema-upgrade-plan.md)。
 
 ## 1. 定位与范围
@@ -36,13 +36,14 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 | 项目 | 事实 |
 | --- | --- |
 | 正式版本 | 6.55（内部 `6.55.0`，2026-12-28 发布，标签 `v6.55`，冻结源码 `c9872b04`） |
+| 当前候选 | 6.56（内部 `6.56.0`，Wave 1；版本/安装器基线/更新说明/回执已就绪，待同提交 CI、Windows 候选与受控发布；见 [release-6.56.md](release-6.56.md)） |
 | 已发行变更 | 6.55 承接 `a865fd8` 的 S2.1/S2.2 设计系统、独立详情、首页/发现接入与海报 URL 校验，新增路线图/矩阵/架构/Sync v0 与 S3 边界守卫，修复路由检查 CRLF 问题。`v6.54` 冻结后因 Windows 候选失败未发行，标签保留 |
 | 正式平台 | 仅 Windows x64（Windows 10/11 共用 NSIS 安装包；EXE 未签名）；共享资产不等于 Win10 独立功能实测 |
 | 当前安装资产 | `hongguo-downloader-6.55-win-x64-setup.exe`（157,217,080 字节，SHA-256 `a59221d7…fb44`）+ `latest.yml`；历史资产保留 |
-| 其他平台 | Linux、macOS、Android、iOS/iPadOS、TV、HarmonyOS、Android Automotive、Web/PWA、Docker/NAS 均未开始（矩阵阶段：未开始） |
+| 其他平台 | 6.56 Wave 1 后矩阵阶段：Ubuntu、macOS、Android 系、iOS/iPadOS、HarmonyOS NEXT、TV 系、AAOS、Web/PWA、Docker/NAS、HongGuo Sync 为**开发中**（依据仅源码/配置/自动化测试/本机冒烟，无安装包、未实机、未发布）；Debian/Fedora/Arch 与其他 Linux、HarmonyOS Android 兼容版本保持未开始 |
 | 历史背景 | macOS 曾有正式历史发行，6.2 起退出正式发行；残留构建配置/分支不代表现行支持，6.0/6.1 的待补资产不能当已发布 |
-| 现有可复用能力 | Electron + React、内容模块、下载队列、播放/缓存/转码、账号会话、本机剧库、诊断脱敏、RED CINEMA/Modern Cinema 语义令牌、S2 `src/ui` 与 11 个纯组件模型；目标 core/services/适配器尚未实现 |
-| 当前同步能力 | 仅官方红果账号的播放进度读取/上传（6.47 起）；**HongGuo Sync 尚未实现** |
+| 现有可复用能力 | Electron + React、内容模块、下载队列、播放/缓存/转码、账号会话、本机剧库、诊断脱敏、RED CINEMA/Modern Cinema 语义令牌、S2 `src/ui` 与 11 个纯组件模型；6.56 已新增 `src/core`（纯 ESM 共享核心）、`src/services` + `src/platform/{contracts,electron}`（31 方法/12 事件服务契约与 Electron 适配，**尚未接入界面**）、`server/`、`web/`、`clients/` 脚手架与 `conformance/sync` 夹具 |
+| 当前同步能力 | 官方红果账号的播放进度读取/上传（6.47 起，独立来源能力）+ 6.56 HongGuo Sync JS 参考实现（60 项测试通过，未接入任何客户端界面、单命名空间单用户原型、无 TLS/限流/多用户，不宣称可用） |
 
 ## 4. 统一产品与协议要求
 
@@ -72,6 +73,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P0：Windows 稳定与统一核心接口（当前阶段）
 
+**6.56 Wave 1 状态：进行中**——`src/core` 共享核心（84 项测试）、`src/services` + `src/platform/{contracts,electron}` 服务契约与 Electron 适配（40 项测试）已落盘；`main.js`/`preload.js`/现有界面未改，**尚未接入桌面界面**；边界守卫扫描 97 文件、0 新增/改动违规、38 冻结旧文件、26 项规则自测。
+
 **目标**：在 6.53 稳定基线上建立跨平台共享核心/适配层边界，并把 S3 的全页面重构约束落实到所有新代码；不启动其他平台客户端重写。
 
 **主要交付**
@@ -92,6 +95,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P1：Linux 桌面版
 
+**6.56 Wave 1 状态：开发中（Ubuntu 配置级）**——新增 `build:linux`（AppImage/deb x64，不内置 FFmpeg）、`build.linux` 配置与 `platform-artifacts` 的 `linux-desktop` CI job，记录见 [linux-desktop-build.md](linux-desktop-build.md)；本机无构建产物记录、无安装包，未验证托盘/密钥环/FFmpeg/Wayland/更新；Debian/Fedora/Arch 及其他版本仍未开始。
+
 **目标**：以 Electron + React 复用桌面工作台与共享核心，在 Ubuntu 首发验证，再扩展 Debian、Fedora、Arch 等发行版。
 
 **主要交付**
@@ -106,6 +111,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P2：macOS 桌面版（Intel + Apple Silicon）
 
+**6.56 Wave 1 状态：开发中（配置/工作流级）**——保留 `build:mac`/`mac` 配置，新增仅 `workflow_dispatch` 且 `build_macos=true` 时运行的手动未签名打包工作流与静态配置检查；未构建、未签名/公证、未双架构实机，不构成可构建或支持证据。
+
 **目标**：恢复 macOS 正式桌面发行，复用 Electron 桌面代码与 Linux/Windows 的共享核心。
 
 **主要交付**
@@ -119,6 +126,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 **风险/替代**：签名证书、公证与双架构硬件回归有持续成本；若无法满足，保持“未开始/未支持”并只在历史记录中保留 6.1 及以前资产，不以未签名/未公证包宣称正式支持。
 
 ### P3：Android 手机、平板、折叠屏
+
+**6.56 Wave 1 状态：开发中（源码脚手架）**——`clients/android` 新增 Gradle Kotlin DSL 多模块工程：`:core`（纯 Kotlin 模型/规则，21 项 JUnit 未运行）、`:app`（Compose + Media3 + `MediaSessionService` 骨架、宽度断点 NavigationRail/Bar、状态保持）；**未编译、无 APK、未实机**；播放器尚未接入后台播放服务，下载/SAF 未实现，未消费 Sync 夹具。
 
 **目标**：原生 Android 客户端，触屏优先，支持离线使用与后台任务，并接入统一协议。
 
@@ -136,6 +145,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P4：iOS 与 iPadOS
 
+**6.56 Wave 1 状态：开发中（源码脚手架）**——`clients/apple` 新增 Swift Package `HongGuoCore`（约 20 项 XCTest 未运行）与 `Apps/iOS` SwiftUI/AVPlayer/Keychain 源码及 Info.plist；**未编译、未签名、未上架、未实机**；Xcode target 需手动创建，后台音频声明仅 `audio`，下载与后台策略未验证。
+
 **目标**：原生 iPhone/iPad 客户端，Swift + SwiftUI + AVPlayer 为首选候选，遵循 App Store 与平台限制。
 
 **主要交付**
@@ -152,6 +163,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P5：电视平台（Android TV、Google TV、Fire TV、Apple TV）
 
+**6.56 Wave 1 状态：开发中（源码脚手架）**——Android `:tv` Compose for TV 焦点首页/焦点请求源码与 Apple `Apps/tvOS` SwiftUI 焦点首页源码；**未编译、未实机、未上架**；TV 端未消费 Sync 夹具，焦点回退有已知改进点。
+
 **目标**：独立的 10 英尺电视体验，不是手机 UI 放大；按“电视端独立首页”组织内容与账号。
 
 **主要交付**
@@ -167,6 +180,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P6：HarmonyOS 适配
 
+**6.56 Wave 1 状态：开发中（仅 HarmonyOS NEXT 源码脚手架）**——`clients/harmony` Stage 模型工程与 ArkTS/ArkUI 源码（Preferences/HTTP 封装、页面骨架）；**未编译、未上真机、未上架**，媒体/后台/安全存储 API 未验证；HarmonyOS Android 兼容版本保持未开始。
+
 **目标**：按具体系统版本与开发能力适配 HarmonyOS 设备，不预设 APK 可用。
 
 **主要交付**
@@ -181,6 +196,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P7：Android Automotive 车载版
 
+**6.56 Wave 1 状态：开发中（仅驻车安全门骨架）**——`:automotive` 源码仅含 `DrivingState{PARKED,MOVING,UNKNOWN}`、`parkingAllowed = PARKED && !uxRestricted`、`shouldPausePlayback` 与安全提示占位；**无播放器、无视频类别声明、未编译**；类别/OEM/UX 政策审核未通过前不发布。
+
 **目标**：按 Android Automotive OS 规范与平台实际允许的应用类别开发，驾驶安全优先。
 
 **主要交付**
@@ -194,6 +211,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 **风险/替代**：政策与 OEM 差异是主要阻塞；替代方案必须保持驾驶安全边界，不能通过侧载绕过。
 
 ### P8：Web 浏览器与 PWA
+
+**6.56 Wave 1 状态：开发中（原型）**——`web/` React+Vite 原型（首页/搜索/详情/播放/资料库/设置/关于/404、hash 路由、本地资料库/进度/设置、响应式、PWA manifest/SW/图标），本机 Vite 构建通过、70 单元 + 49 项构建/PWA/静态检查通过、Electron 无头冒烟进入首页/播放页；**未接 Sync、无本地下载、HLS 仅原生、未真实浏览器矩阵/真机/真实媒体验证**。
 
 **目标**：浏览器端内容浏览、播放与账号/数据同步；不依赖本地 Node/FFmpeg。
 
@@ -211,6 +230,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P9：Docker 与 NAS 私有部署
 
+**6.56 Wave 1 状态：开发中（原型）**——`server/` Node 22 无头服务（`/api/health`、内容/播放 API 包装、静态托管、安全头、`/api/sync*` 挂载；28 项测试与本机真实 HTTP 冒烟）、`Dockerfile`/`docker-compose.yml`/`.dockerignore` 与 [docker-nas-deployment.md](docker-nas-deployment.md)；**本机无 Docker 未构建/运行镜像**，无服务端下载/转码，单命名空间单用户、无内置 TLS/限流/多用户；无 NAS 实机/套件。
+
 **目标**：一键部署的无头服务端，承担下载/转码/合并/同步中枢/Web 服务，数据持久化在 Docker 卷或 NAS。
 
 **主要交付**
@@ -226,6 +247,8 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 **风险/替代**：镜像维护、多架构、NAS 权限/硬链接/文件系统差异、内容合规；若 NAS 套件开发成本高，先提供标准 Docker Compose 并明确支持的挂载方式。
 
 ### P10：跨设备同步（HongGuo Sync）与统一生态
+
+**6.56 Wave 1 状态：开发中（JS 参考实现）**——`src/core/sync`（协议校验/确定性冲突/客户端离线引擎）+ `server/sync`（单命名空间单用户服务端）+ `conformance/sync`（JS 参考实现夹具）；60 项测试通过（43 核心 + 17 真实 HTTP e2e）；**未接入任何客户端界面**、无 TLS/限流/多用户、原生端未消费完整夹具、`sync.status` 仍报告不可用，不宣称可用。
 
 **目标**：在共享数据模型与协议基础上实现离线可用、增量同步、多设备冲突解决与统一账号/设备管理。
 

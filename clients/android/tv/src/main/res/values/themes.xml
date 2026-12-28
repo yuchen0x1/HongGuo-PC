@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 仅使用平台全屏主题；界面样式由 Compose for TV Material3 负责。 -->
+    <style name="Theme.HongGuoTv" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/hongguo_tv_canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

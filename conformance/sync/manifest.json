@@ -1,0 +1,69 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "generatedAt": "2026-12-28",
+  "description": "HongGuo Sync 跨语言一致性夹具清单。所有夹具为纯数据 JSON，不依赖任何运行时；Kotlin/Swift/ArkTS 原生实现应实现与 src/core/sync/conflict.mjs、protocol.mjs、client-engine.mjs 相同的确定性规则，并用同一批夹具验证。当前仅由 JS 参考实现（src/core/__tests__/sync-*.test.mjs）消费，尚未在原生端执行。",
+  "files": [
+    {
+      "file": "protocol.json",
+      "kind": "protocol",
+      "covers": "版本协商 N/N-1 与次版本加法、normalizeUpdatedAt、compareOps 总排序、实体 ID 构造/解析、validateChange"
+    },
+    {
+      "file": "library.json",
+      "kind": "conflict",
+      "entity": "library",
+      "covers": "逐字段并发合并、因果后继、fieldMeta、墓碑、观察删除后再添加、未知字段忽略、基线版本已压缩（STALE_BASE）不复活"
+    },
+    {
+      "file": "watch.json",
+      "kind": "conflict",
+      "entity": "watch",
+      "covers": "同代际并集、清除写新代际、旧代际不复活、清除后新代际重新观看"
+    },
+    {
+      "file": "playback-progress.json",
+      "kind": "conflict",
+      "entity": "playbackProgress",
+      "covers": "reset 新代际覆盖 completed、旧代际忽略、非 reset 不可提高代际、意图优先级 reset>seek/explicit>sample、sample completed 优先、总排序、整记录覆盖"
+    },
+    {
+      "file": "resume-pointer.json",
+      "kind": "conflict",
+      "entity": "resumePointer",
+      "covers": "独立 LWW（因果否则总排序）、清除墓碑与观察删除后恢复、非法字段"
+    },
+    {
+      "file": "settings.json",
+      "kind": "conflict",
+      "entity": "settings",
+      "covers": "白名单逐字段合并、嵌套/扁平键、设备本地与未知字段忽略、音量裁剪、无效值忽略"
+    },
+    {
+      "file": "device.json",
+      "kind": "conflict",
+      "entity": "device",
+      "covers": "只能本人写入、受限字段、字段级合并、不可墓碑"
+    },
+    {
+      "file": "download.json",
+      "kind": "conflict",
+      "entity": "download",
+      "covers": "仅 owner 写、剥离本机/敏感字段、字段级合并、墓碑与观察删除后恢复"
+    },
+    {
+      "file": "client-queue.json",
+      "kind": "client",
+      "covers": "rebasePending 快照重基（含墓碑不复活、墓碑已 GC 压缩后旧离线修改丢弃、watch 代际）与 retryDelay 确定性退避"
+    }
+  ],
+  "notes": [
+    "夹具中所有时间均为毫秒整数；now 为服务端/测试注入时钟，不取系统时间。",
+    "conflict 夹具的 current 为服务端内部记录，可包含 fieldMeta/deletedAt/lastOpId；incoming 为完整 SyncChange；dataVersion 为本次若 applied 将分配的新版本号。",
+    "expected.status=ignored 时 record 必须保持 current（测试以引用相等断言 unchanged=true）；expected.recordFields 断言合并后的 fields 深等；expected.deletedAt=null 表示记录不得含 deletedAt 字段。",
+    "expected.ignoredFields 顺序不敏感（实现可按任意顺序返回，测试按排序后比较）。",
+    "版本升级规则：任何夹具语义变化都必须提升 rulesVersion，并保留旧夹具副本或在文档中说明迁移；同主版本次版本只做可忽略的加法。",
+    "快照重基与冲突引擎对“记录已删除且墓碑被 GC 压缩”的一致处理：快照中不存在且 baseVersion>0 的离线修改丢弃（TOMBSTONED），服务端对 current=null 且 baseVersion>0 的变更回执 ignored(STALE_BASE)，二者均不复活记录。"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "app": {
+    // 签名配置故意留空：不要向仓库提交证书、密钥库（.p12/.cer/.p7b）或签名材料。
+    // 在 DevEco Studio 中通过 File > Project Structure > Signing Configs 使用本地自动签名/调试证书生成 "default"，
+    // 该配置只应保存在开发者本机（或由 CI 的受控密钥注入）。
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "targetSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

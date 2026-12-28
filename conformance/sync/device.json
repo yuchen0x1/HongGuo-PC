@@ -1,0 +1,278 @@
+{
+  "conformanceVersion": "1.0",
+  "protocolVersion": "1.0",
+  "rulesVersion": "1.0",
+  "entity": "device",
+  "description": "device（设备信息）只能由设备本人写入（incoming.deviceId === entityId 中的 deviceId）；允许字段 name/platform/osVersion/appVersion/buildNumber；lastSeenAt 等可信字段由服务端维护，客户端写入被忽略。逐字段合并（因果后继全胜，否则字段级总排序）。T0=now，T1=now+1000，T2=now+2000，T3=now+3000。",
+  "cases": [
+    {
+      "name": "device-create-own-record-ignores-trusted-fields",
+      "entity": "device",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d1",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "我的手机", "platform": "android", "osVersion": "15", "appVersion": "6.56.0", "buildNumber": "100", "lastSeenAt": 1 },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "CREATED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "name": "我的手机", "platform": "android", "osVersion": "15", "appVersion": "6.56.0", "buildNumber": "100" },
+        "ignoredFields": ["lastSeenAt"]
+      }
+    },
+    {
+      "name": "device-cannot-create-another-devices-record",
+      "entity": "device",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d2",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "冒充者" },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "DEVICE_MISMATCH",
+        "recordNull": true
+      }
+    },
+    {
+      "name": "device-cannot-overwrite-another-devices-record",
+      "entity": "device",
+      "current": {
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.55.0" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-d0",
+        "tombstone": false,
+        "fieldMeta": {
+          "name": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "platform": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "appVersion": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d3",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "冒充者" },
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-b",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "DEVICE_MISMATCH",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.55.0" },
+        "unchanged": true
+      }
+    },
+    {
+      "name": "device-causal-self-update",
+      "entity": "device",
+      "current": {
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.55.0" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-d0",
+        "tombstone": false,
+        "fieldMeta": {
+          "name": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "platform": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "appVersion": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d4",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "appVersion": "6.56.1" },
+        "baseVersion": 5,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.56.1" },
+        "changedFields": ["appVersion"]
+      }
+    },
+    {
+      "name": "device-concurrent-older-field-loses",
+      "entity": "device",
+      "current": {
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.55.0" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-d0",
+        "tombstone": false,
+        "fieldMeta": {
+          "name": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "platform": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "appVersion": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d5",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "改名失败" },
+        "baseVersion": 4,
+        "updatedAt": 1790000000000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "STALE_FIELDS",
+        "tombstone": false,
+        "dataVersion": 5,
+        "recordFields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.55.0" },
+        "ignoredFields": ["name"],
+        "unchanged": true
+      }
+    },
+    {
+      "name": "device-concurrent-newer-field-wins",
+      "entity": "device",
+      "current": {
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "旧电脑", "platform": "windows", "appVersion": "6.55.0" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-d0",
+        "tombstone": false,
+        "fieldMeta": {
+          "name": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "platform": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" },
+          "appVersion": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" }
+        }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d6",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "新名字" },
+        "baseVersion": 4,
+        "updatedAt": 1790000002000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "applied",
+        "reason": "MERGED",
+        "tombstone": false,
+        "dataVersion": 9,
+        "recordFields": { "name": "新名字", "platform": "windows", "appVersion": "6.55.0" },
+        "changedFields": ["name"]
+      }
+    },
+    {
+      "name": "device-tombstone-not-supported",
+      "entity": "device",
+      "current": {
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "name": "旧电脑" },
+        "dataVersion": 5,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "lastOpId": "op-d0",
+        "tombstone": false,
+        "fieldMeta": { "name": { "normalizedUpdatedAt": 1790000001000, "deviceId": "dev-a", "opId": "op-d0" } }
+      },
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d7",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": {},
+        "baseVersion": 5,
+        "updatedAt": 1790000003000,
+        "deviceId": "dev-a",
+        "tombstone": true
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "TOMBSTONE_NOT_SUPPORTED",
+        "tombstone": false,
+        "dataVersion": 5,
+        "unchanged": true
+      }
+    },
+    {
+      "name": "device-only-ignored-fields-yields-no-change",
+      "entity": "device",
+      "current": null,
+      "incoming": {
+        "protocolVersion": "1.0",
+        "opId": "op-d8",
+        "entity": "device",
+        "entityId": "device:dev-a",
+        "fields": { "lastSeenAt": 5, "unknownField": true },
+        "baseVersion": 0,
+        "updatedAt": 1790000001000,
+        "deviceId": "dev-a",
+        "tombstone": false
+      },
+      "dataVersion": 9,
+      "now": 1790000000000,
+      "expected": {
+        "status": "ignored",
+        "reason": "NO_CHANGE",
+        "recordNull": true,
+        "ignoredFields": ["lastSeenAt", "unknownField"]
+      }
+    }
+  ]
+}

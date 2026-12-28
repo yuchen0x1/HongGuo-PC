@@ -1,19 +1,20 @@
 # HongGuo 跨平台架构：现状审计与目标边界
 
 更新日期：2026-12-28（北京时间）。
-源码审计来源：`a865fd8`（S2.1/S2.2）；当前正式版为 6.55（`v6.55`，冻结源码 `c9872b04`）。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。
+源码审计来源：`a865fd8`（S2.1/S2.2）；当前正式版为 6.55（`v6.55`，冻结源码 `c9872b04`）。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。**6.56 为跨平台实施 Wave 1 候选**（`6.56.0`，待同提交 CI/发布，回执见 [release-6.56.md](release-6.56.md)）：第 1–8 节的审计与目标边界保留，6.56 已落地的实现范围、位置与限制见第 11 节；实现存在不等于已接入桌面界面或平台已支持。
 关联文档：[平台路线图](platform-roadmap.md) · [平台支持矩阵](platform-support-matrix.md) · [S3 现代影院升级计划](modern-cinema-upgrade-plan.md)。
 
-本文区分**源码事实**、**目标架构设计**和**尚未实现的协议**。目标架构是后续增量迁移的边界，不代表这些模块已经存在；本轮不进行大规模跨平台重写，也不改变现有 Windows 版本的运行路径和数据格式。
+本文区分**源码事实**、**目标架构设计**和**尚未实现的协议**。目标架构是后续增量迁移的边界，不代表这些模块已经存在；本轮不进行大规模跨平台重写，也不改变现有 Windows 版本的运行路径和数据格式。6.56 的新增代码为共享核心/服务层/Sync/服务端/Web/原生脚手架的候选实现，桌面运行路径（`main.js`、`preload.js`、现有界面）未改。
 
 ## 0. 结论摘要
 
 1. **桌面端继续保留 Electron + React。** 当前正式支持平台只有 Windows x64（Windows 10/11 共用安装包）。Linux、macOS 及所有移动、电视、车载、Web、服务器平台均未发布，必须按路线图和矩阵据实记录。
-2. **当前代码不是跨平台共享核心。** `main.js` 6,588 行，同时承担 Electron 生命周期、窗口/托盘、114 个 IPC 注册、取源、播放、下载队列、文件系统和更新；`preload.js` 暴露 147 个 `electronAPI` 方法/订阅器；渲染层 34 个文件使用了其中 128 个不同方法。界面直接依赖全局 `window.electronAPI`，没有可注入的业务服务层。
-3. **已有可复用资产，但边界不完整。** `src/native` 中多数内容、目录、搜索、播放来源、错误分类模块不直接依赖 Electron；当前渲染层已有 11 个纯 `.mjs` 模型（6.53 为 10 个，S2 新增 `seriesDetailModel.mjs`）。S2.1/S2.2 已实现 `src/ui`、独立详情与首页/发现接入，但尚无 `src/core`/`src/services`/`src/platform/electron` 目标分层。规则仍与主进程闭包、JSON 持久化和系统能力耦合，不能直接交给非 Electron 平台复用。
+2. **当前桌面运行代码仍不是跨平台共享核心。** 审计快照中 `main.js` 6,588 行，同时承担 Electron 生命周期、窗口/托盘、114 个 IPC 注册、取源、播放、下载队列、文件系统和更新；`preload.js` 暴露 147 个 `electronAPI` 方法/订阅器；渲染层 34 个文件使用了其中 128 个不同方法。界面直接依赖全局 `window.electronAPI`，没有可注入的业务服务层。6.56 已**新增**独立于旧界面的 `src/core`、`src/services`、`src/platform/{contracts,electron}`，但桌面界面尚未迁移接入（第 11 节）。
+3. **已有可复用资产，但边界不完整。** `src/native` 中多数内容、目录、搜索、播放来源、错误分类模块不直接依赖 Electron；当前渲染层已有 11 个纯 `.mjs` 模型（6.53 为 10 个，S2 新增 `seriesDetailModel.mjs`）。S2.1/S2.2 已实现 `src/ui`、独立详情与首页/发现接入；6.56 前尚无 `src/core`/`src/services`/`src/platform/electron` 目标分层，现已创建共享核心与服务层候选实现（第 11 节），旧业务规则仍与主进程闭包、JSON 持久化和系统能力耦合，不能视为已迁移。
 4. **平台差异不能靠分支堆叠。** `main.js` 与 `src/native` 非测试 `.js/.cjs` 有 38 处 `process.platform` 文本引用（含注释；统计于 `a865fd8`），包含 `win32` 托盘/便携/更新/GPU 检测、`darwin` 窗口/Dock、Windows x64 更新限制等。Linux 基本未验证，macOS 仅有历史发行和残留构建配置。
-5. **同步协议尚不存在。** 本地是单个 `data.json`（设置、任务、剧集档案、播放进度、合并任务）加 `localStorage` 界面状态；`data.json` 没有顶层 schema 版本、设备 ID、数据版本号或删除墓碑。6.47 起的官方账号播放进度读取/上传是**平台账号能力**，不是 HongGuo Sync。
+5. **同步协议已有 JS 参考实现，但未接入客户端。** 本地是单个 `data.json`（设置、任务、剧集档案、播放进度、合并任务）加 `localStorage` 界面状态；`data.json` 没有顶层 schema 版本、设备 ID、数据版本号或删除墓碑。6.47 起的官方账号播放进度读取/上传是**平台账号能力**，不是 HongGuo Sync。6.56 新增 `src/core/sync`、`server/sync` 与 `conformance/sync`（协议 v1 参考实现与单命名空间单用户服务端，60 项测试通过），但**未接入任何客户端界面**，无 TLS/限流/多用户，不宣称可用（第 11 节）。
 6. **目标架构：共享核心 + 平台适配层 + 按设备形态分化的 UI。** 新代码从 S3 起必须遵守服务边界、纯数据模型、统一错误与 Design Token；Electron 的 Node API、IPC、preload 和 `window.electronAPI` 只存在于 Electron 适配层，不得成为共享接口。原生平台通过同一份协议规范与一致性夹具实现核心规则，不强制所有平台共用同一 UI 框架或同一语言实现。
+7. **6.56 Wave 1 候选实现**：共享核心（纯 ESM，9 个模块 + 84 项测试）、服务契约与 Electron 适配（31 方法/12 事件，40 项测试，4 个方法暂无对应实现返回 UNSUPPORTED/NOT_IMPLEMENTED）、Sync 参考实现（60 项测试含 17 项真实 HTTP e2e）、无头服务端（28 项测试）、Web/PWA 原型（70 单元 + 49 项构建/PWA/静态检查）、Android/Apple/HarmonyOS 源码脚手架（仅静态结构检查）与 Linux/macOS 构建配置；均未实机、未接入旧界面、非正式支持。
 
 ## 1. 现状审计
 
@@ -115,13 +116,30 @@
 ### 2.3 服务契约（AppServices v1，S3 起增量落地）
 
 - **分组**：`catalog`（分类/榜单/详情/分集）、`search`、`playback`（在线准备/取源/进度/兼容播放）、`downloads`（任务、队列、删除、合并、NAS 导出）、`library`（本机剧库、收藏、观看记录、日历）、`account`（登录/登出/状态/官方记录）、`settings`、`update`、`sync`（P10）、`diagnostics`、`system`（窗口、托盘、外链、文件夹等平台能力）。
-- **方法形态**：`invoke(method, payload, { signal, requestId })` 或按域导出的具名函数；返回统一信封（以下均为目标，尚未实现）：
+- **方法形态**：`invoke(method, payload, { signal, requestId })` 或按域导出的具名函数；返回统一信封（6.56 已实现服务契约 `src/platform/contracts/services.mjs` 与 `src/services/app-services.mjs`：11 个服务域 31 个方法、12 个事件订阅器；**未接入旧界面**）：
   - 成功：`{ ok: true, data }`
   - 失败：`{ ok: false, error: { code, message, retryable, details?, source? } }`；`message` 是脱敏后的用户文案，不透传上游异常。
   - 取消：`{ ok: false, error: { code: 'CANCELLED', message: '操作已取消', retryable: false } }`，不得按普通失败弹错。适配器把现有取消错误码统一映射；`AbortSignal` 不跨 IPC 序列化，以 `requestId` 映射已有取消能力。已执行的主进程副作用不能被 UI 取消承诺撤销。
 - **事件**：`subscribe(event, handler) => unsubscribe`；事件使用稳定名称与纯数据载荷（`downloads.progress`、`playback.state`、`account.updated` 等），不传递 Electron 事件对象或 DOM 事件；卸载/切换请求须退订并忽略晚到事件。
-- **平台能力差异**：通过能力查询表达（如 `capabilities.downloads.background`、`capabilities.playback.compatTranscode`、`capabilities.systemMediaControls`），UI 按能力呈现/禁用功能，不按 `navigator.userAgent` 或 `process.platform` 猜；`sync` 在 P10 前只能报告不可用，不返回假成功。
-- **Electron 适配**：目标目录 `src/platform/electron/`，把现有 `window.electronAPI` 的返回值/异常/事件映射到 v1 信封；主进程既有 IPC 通道保持原样，先包一层。清单覆盖 128 个静态具名调用及别名/动态调用，逐项登记已映射、暂保留、不可用及理由，不得静默失败。只有 `src/main.jsx` 可作为 composition root 导入具体适配器并注入服务；`App.jsx` 是普通组件，无桥访问或适配器导入特权。纯契约可放 `src/services/` 或 `src/platform/contracts|types|interfaces/`，不可经重导出泄漏具体平台实现。
+- **平台能力差异**：通过能力查询表达（如 `capabilities.downloads.background`、`capabilities.playback.compatTranscode`、`capabilities.systemMediaControls`），UI 按能力呈现/禁用功能，不按 `navigator.userAgent` 或 `process.platform` 猜；`sync` 在 P10 前只能报告不可用，不返回假成功。6.56 的 `sync.status` 固定返回 `{ available: false, protocol: '1.0', reason: 'P10_NOT_WIRED' }`。
+- **Electron 适配**：`src/platform/electron/`（6.56 已实现 `electron-bridge.mjs` + `mapping.mjs` + `index.mjs`），把现有 `window.electronAPI` 的返回值/异常/事件映射到 v1 信封；主进程既有 IPC 通道保持原样。31 个方法中 27 个映射真实 `electronAPI`（25 个不同方法），4 个无对应实现（`library.favorite`、`library.follow`、`sync.status`、`system.capabilities`）明确返回 `UNSUPPORTED`/占位而**非静默失败**；`catalog.home` 与 `catalog.browse` 共用 `browseList`，`downloads.remove` 仅映射 `deleteTask`，`system.openFolder` 在缺少 `openFolder` 时回退 `showInFolder`，`system.openExternal` 仅允许 http/https。只有 `src/main.jsx` 可作为 composition root 导入具体适配器并注入服务；`App.jsx` 是普通组件，无桥访问或适配器导入特权。纯契约与 Electron 实现分离，不互相重导出泄漏。**6.56 尚未修改 `src/main.jsx`/`App.jsx` 接入。**
+
+### 2.3.1 6.56 共享核心模块（`src/core/`）
+
+| 模块 | 内容 |
+| --- | --- |
+| `result.mjs` | 错误码表（`ERROR_CODES`）、`ok`/`fail`/`cancelled`/`toFailure` 与错误脱敏映射 |
+| `version.mjs` | 产品版本与 core/sync 协议版本（1.0）、一致性版本、支持主版本 |
+| `models.mjs` | 稳定实体 ID 与剧集/分集/来源/剧库/进度/观看/下载/设置/设备规范化 |
+| `library.mjs` | 收藏/追剧/管理/墓碑规则 |
+| `playback.mjs` | 播放状态机/effects、下一集选择、续播位置计算 |
+| `downloads.mjs` | 下载状态机、重试/退避与确定性抖动、并发槽位、任务校验 |
+| `settings.mjs` | 默认设置、可同步/设备本地键分类、补丁校验与应用、迁移 |
+| `search.mjs` | 关键词规范化、去重、排序、分页合并 |
+| `update-policy.mjs` | 纯 JS 版本解析/比较与更新可用性判断 |
+| `logging.mjs` | 敏感键/文本脱敏与 URL 清理 |
+| `capabilities.mjs` | 能力域/键、默认能力与查询包装 |
+| `sync/` | 同步协议、冲突解决、客户端引擎（见 4 节与第 11 节） |
 
 ### 2.4 平台适配器职责
 
@@ -169,7 +187,9 @@
 - **账号与同步**：账号状态机、官方账号能力边界与 HongGuo Sync 的登录/设备/令牌模型分开定义；同步冲突规则在 core，网络与持久化在平台层。
 - **错误与日志**：统一错误码表与用户文案键在 core；日志字段白名单与脱敏规则在 core，平台只负责输出目标（文件/控制台/系统日志/诊断导出）。
 
-## 4. HongGuo Sync 协议设计（v0，尚未实现）
+## 4. HongGuo Sync 协议（v1 参考实现已落地，未接入客户端）
+
+6.56 已按本节约束落地 JS 参考实现：协议/冲突/客户端引擎在 `src/core/sync/`，单命名空间单用户服务端在 `server/sync/index.mjs`，跨语言夹具在 `conformance/sync/`（仅 JS 参考实现消费，原生端未验证）；43 项核心测试与 17 项真实 HTTP e2e 通过。**未接入任何客户端界面，无 TLS/限流/多用户隔离，尚不可用。** 实现口径：墓碑 180 天且全部未撤销设备 `ackCursor >= 墓碑 dataVersion` 才回收，`activeWindowMs` 仅保留配置、不静默移除设备；`since < compactionFloor` 返回 409 `CURSOR_EXPIRED` 并要求快照重基，快照缺失且 `baseVersion>0` 的待推操作丢弃（防删除复活），`baseVersion=0` 新建保留；`watch` 按代际并集/清除代际，进度 `resetGeneration` 下 `reset > seek > sample`、同代际 completed 优先、整记录覆盖；设置仅白名单字段；设备仅本人可写；download 仅 owner 且剥离敏感字段；令牌随机仅返回一次且只存 SHA-256，`setupKey` 恒定时间比较。下面保留协议约束正文。
 
 ### 4.1 范围
 
@@ -222,13 +242,13 @@
 - 旧版本兼容：协议主/次版本独立；服务端保证当前主版本 N 与上一主版本 N-1，**同主版本次版本只做可忽略的加法**，协商能力且保留未知字段；必填变化/字段语义变化走主版本升级。最低支持主版本、支持期限、迁移截止时间写入握手与矩阵；窗口外或未知主版本明确错误并停止同步，不破坏本地数据。旧桌面无同步功能时维持本地运行，不向同步服务写入。
 - 数据迁移：`data.json`/`localStorage` 通过版本化迁移进入统一模型；schema、核心协议、同步协议、产品版本分别管理。S3 仅定义映射，不主动给现有文件加 schema/Sync 字段；实际迁移另设批准门，原子写入、幂等/缺省测试、保留原文件及 `.bak`，失败只读并回退；新版写入后旧客户端无法兼容时阻止降级写入而非静默丢字段。`server` 不做依赖本机路径的迁移。
 
-> 本节是 P10 实现前的设计约束；当前没有 HongGuo Sync 服务、队列/游标/墓碑模型。已有官方账号设备 ID 与账号文件 schemaVersion 不等于 Sync 身份或本地业务顶层 schema，不得在发行说明中写成 Sync 已上线。
+> 本节是协议规范与实现约束；6.56 参考实现见本节开头与第 11 节，但**尚未接入客户端界面，不构成可用同步功能**。已有官方账号设备 ID 与账号文件 schemaVersion 不等于 Sync 身份或本地业务顶层 schema，不得在发行说明中写成 Sync 已上线。
 
 ### 4.5 无循环阶段依赖与验证门
 
 P3–P9 先实现本地业务、能力查询和 Sync 契约预留，不以未来 P10 的在线同步作为各平台首版本退出前置条件；同步栏明确写未实现。P8 建立 Web 所需服务 API，P9 建立私有部署基础，P10 再基于可用客户端/服务完成同步引擎与多设备验收，接入后逐平台补同步验收并更新矩阵。提前原型不构成正式同步发布。
 
-P10 至少覆盖：两设备离线新增/删除后重连；180 天与活跃游标双条件回收；过期游标+未确认队列；reset 对 completed/旧 sample；跨集续播指针；相同时间/乱序/重复/时钟异常；账户切换、令牌撤销、安全存储不可用；N/N-1 与未知字段；迁移失败/回滚。确定性比较、基线和代际字段在 P10 开发前须固化为版本规范及跨语言夹具；本节仍是 v0 设计，不宣称完整可执行协议。
+P10 至少覆盖：两设备离线新增/删除后重连；180 天与活跃游标双条件回收；过期游标+未确认队列；reset 对 completed/旧 sample；跨集续播指针；相同时间/乱序/重复/时钟异常；账户切换、令牌撤销、安全存储不可用；N/N-1 与未知字段；迁移失败/回滚。确定性比较、基线和代际字段须固化在版本规范及跨语言夹具（`conformance/sync/`）；6.56 的 JS 参考实现与测试覆盖上述核心规则，但原生端尚未消费夹具，真实多设备/安全存储/部署环境未验证。
 
 ## 5. 技术选型评估
 
@@ -298,7 +318,21 @@ P10 至少覆盖：两设备离线新增/删除后重连；180 天与活跃游�
 | 上游接口/播放画像变化 | 全部 | 沿用现有诊断与单变量排查纪律；协议版本化，平台差异不影响核心错误分类 |
 | 大模块拆分引入回归 | Windows/桌面 | 服务化只包现有 IPC，不先改主进程契约；每次抽离补特征测试与真实回归，按 S3 阶段推进 |
 
-## 10. 参考
+## 10. 6.56 Wave 1 实现快照（候选，未接入旧界面 / 未实机）
+
+| 模块 | 位置 | 当前实现 | 验证与限制 |
+| --- | --- | --- | --- |
+| 共享核心 | `src/core/**`（纯 ESM） | 模型/ID、错误信封、播放与下载状态机、剧库规则、设置白名单与迁移、搜索合并、更新判断、日志脱敏、能力描述 | 84 项核心测试；纯 JS 无 Node/浏览器全局；`sync/**` 单列 |
+| 服务契约与 Electron 适配 | `src/platform/contracts/**`、`src/platform/electron/**`、`src/services/**` | 11 域 31 方法/12 事件；Electron 桥把旧 `electronAPI` 返回值/错误/取消/事件统一为信封；4 个无对应方法明确不可用 | 40 项测试；未改 `main.js`/`preload.js`/现有界面；S3 迁移时再接入 |
+| Sync | `src/core/sync/**`、`server/sync/**`、`conformance/sync/**` | 协议校验、确定性冲突、客户端离线队列/重基、单用户单命名空间服务端（`/health`、`/register`、`/push`、`/pull`、`/snapshot`、`/heartbeat`、`/devices`、`/devices/revoke`） | 43 核心 + 17 e2e 测试；无 TLS/限流/多用户；原生端未消费夹具；未接界面 |
+| 无头服务端 | `server/**`、`Dockerfile`、`docker-compose.yml`、`.dockerignore` | Node 22 `node:http`；`/api/health`、内容/播放 API 包装（上游搜索本机 HTTP 444 → 502 信封）、静态托管与 CSP/安全头、`/api/sync*` 挂载、单行日志脱敏 | 28 项测试；本机真实 HTTP 冒烟通过；本机无 Docker 未构建镜像；无服务端下载/转码 |
+| Web / PWA | `web/**`（React 19 + Vite 8 独立配置） | 8 视图、hash 路由、本地资料库/进度/设置、响应式布局与主题、PWA manifest/SW/图标、原生 mp4/HLS 判定 | 70 单元 + 49 项构建/PWA/静态检查；本机无头冒烟；未接 Sync、无本地下载、未真实浏览器/媒体验收 |
+| 原生源码脚手架 | `clients/android/**`、`clients/apple/**`、`clients/harmony/**` | Android `:core/:app/:tv/:automotive`；Apple `HongGuoCore` + iOS/tvOS；HarmonyOS NEXT ArkTS/ArkUI；见 [clients/README](../clients/README.md) | 仅静态结构检查；**未编译、未安装、未实机、无签名/包**；automotive 无播放器 |
+| 桌面构建扩展 | `package.json`（`build:linux` 等）、`.github/workflows/platform-artifacts.yml`、`docs/linux-desktop-build.md` | Linux AppImage/deb x64 配置（不内置 FFmpeg）；macOS 手动未签名打包工作流开关；Web/Docker CI job | 本机未构建；`platform-artifacts` 尚未在 GitHub 运行；不构成可构建或支持 |
+
+边界：上述源码均未改变 Windows 桌面运行逻辑、数据格式与更新链路；`docs/platform-support-matrix.md` 为各平台阶段单一来源。第 2.4 节端口表是目标分工，各平台适配器实现状态以矩阵与 `clients/README.md` 为准。
+
+## 11. 参考
 
 - [平台路线图](platform-roadmap.md)
 - [平台支持矩阵](platform-support-matrix.md)
