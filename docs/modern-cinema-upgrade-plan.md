@@ -484,7 +484,7 @@ S3产物是Linux/macOS桌面和Web等后续平台的前置资产，不是支持�
 
 ## 15. 6.56 Wave 1 跨平台实施记录（2026-12-28，候选）
 
-本节记录 6.56 候选在 S3 边界内新增的共享代码与验证，不代表 S3 页面迁移或任何非 Windows 平台已支持。状态与发布结果以 [release-6.56.md](release-6.56.md)、[platform-support-matrix.md](platform-support-matrix.md) 为准。
+本节记录 6.56 候选在 S3 边界内新增的共享代码与验证，不代表 S3 页面迁移或任何非 Windows 平台已支持。状态与发布结果以 [release-6.56.md](release-6.56.md)、[platform-support-matrix.md](platform-support-matrix.md) 为准。**2026-12-29 更新**：6.56 按用户要求不发布，CI `52544423984`/`52544424020` 全绿（Web 真实 MP4 解码、Docker 健康检查、Linux deb 安装启动、macOS 静态 13/13）；Android 本机编译 3 个 debug APK + 21 JUnit；Apple/Harmony 静态门禁 22 项。下段 2026-12-28 的「未编译/未构建」仅描述当时源码阶段，不作为当前证据。
 
 ### 15.1 已落地
 

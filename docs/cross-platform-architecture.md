@@ -318,17 +318,17 @@ P10 至少覆盖：两设备离线新增/删除后重连；180 天与活跃游�
 | 上游接口/播放画像变化 | 全部 | 沿用现有诊断与单变量排查纪律；协议版本化，平台差异不影响核心错误分类 |
 | 大模块拆分引入回归 | Windows/桌面 | 服务化只包现有 IPC，不先改主进程契约；每次抽离补特征测试与真实回归，按 S3 阶段推进 |
 
-## 10. 6.56 Wave 1 实现快照（候选，未接入旧界面 / 未实机）
+## 10. 6.56 Wave 1 实现快照（2026-12-29 更新；未发布 / 未接入旧界面 / 未真机）
 
 | 模块 | 位置 | 当前实现 | 验证与限制 |
 | --- | --- | --- | --- |
 | 共享核心 | `src/core/**`（纯 ESM） | 模型/ID、错误信封、播放与下载状态机、剧库规则、设置白名单与迁移、搜索合并、更新判断、日志脱敏、能力描述 | 84 项核心测试；纯 JS 无 Node/浏览器全局；`sync/**` 单列 |
 | 服务契约与 Electron 适配 | `src/platform/contracts/**`、`src/platform/electron/**`、`src/services/**` | 11 域 31 方法/12 事件；Electron 桥把旧 `electronAPI` 返回值/错误/取消/事件统一为信封；4 个无对应方法明确不可用 | 40 项测试；未改 `main.js`/`preload.js`/现有界面；S3 迁移时再接入 |
 | Sync | `src/core/sync/**`、`server/sync/**`、`conformance/sync/**` | 协议校验、确定性冲突、客户端离线队列/重基、单用户单命名空间服务端（`/health`、`/register`、`/push`、`/pull`、`/snapshot`、`/heartbeat`、`/devices`、`/devices/revoke`） | 43 核心 + 17 e2e 测试；无 TLS/限流/多用户；原生端未消费夹具；未接界面 |
-| 无头服务端 | `server/**`、`Dockerfile`、`docker-compose.yml`、`.dockerignore` | Node 22 `node:http`；`/api/health`、内容/播放 API 包装（上游搜索本机 HTTP 444 → 502 信封）、静态托管与 CSP/安全头、`/api/sync*` 挂载、单行日志脱敏 | 28 项测试；本机真实 HTTP 冒烟通过；本机无 Docker 未构建镜像；无服务端下载/转码 |
-| Web / PWA | `web/**`（React 19 + Vite 8 独立配置） | 8 视图、hash 路由、本地资料库/进度/设置、响应式布局与主题、PWA manifest/SW/图标、原生 mp4/HLS 判定 | 70 单元 + 49 项构建/PWA/静态检查；本机无头冒烟；未接 Sync、无本地下载、未真实浏览器/媒体验收 |
-| 原生源码脚手架 | `clients/android/**`、`clients/apple/**`、`clients/harmony/**` | Android `:core/:app/:tv/:automotive`；Apple `HongGuoCore` + iOS/tvOS；HarmonyOS NEXT ArkTS/ArkUI；见 [clients/README](../clients/README.md) | 仅静态结构检查；**未编译、未安装、未实机、无签名/包**；automotive 无播放器 |
-| 桌面构建扩展 | `package.json`（`build:linux` 等）、`.github/workflows/platform-artifacts.yml`、`docs/linux-desktop-build.md` | Linux AppImage/deb x64 配置（不内置 FFmpeg）；macOS 手动未签名打包工作流开关；Web/Docker CI job | 本机未构建；`platform-artifacts` 尚未在 GitHub 运行；不构成可构建或支持 |
+| 无头服务端 | `server/**`、`Dockerfile`、`docker-compose.yml`、`.dockerignore` | Node 22 `node:http`；`/api/health`、内容/播放 API 包装（上游搜索本机 HTTP 444 → 502 信封）、静态托管与 CSP/安全头、`/api/sync*` 挂载、单行日志脱敏 | 28 项测试；CI `52544424020` 构建 `hongguo-server:ci` 并验证容器 `/api/health`；无服务端下载/转码、未推送镜像仓库 |
+| Web / PWA | `web/**`（React 19 + Vite 8 独立配置）、`scripts/check-web-acceptance.mjs` | 8 视图、hash 路由、本地资料库/进度/设置、响应式布局与主题、PWA manifest/SW/图标、原生 mp4/HLS 判定 | 70 单元 + 49 项构建/PWA/静态检查；CI 无头 Chromium 真实 MP4 解码、播放推进与进度落盘；未接 Sync、无本地下载、未真实浏览器矩阵/真实上游内容 |
+| 原生工程 | `clients/android/**`、`clients/apple/**`、`clients/harmony/**`、`scripts/check-android-build.cjs`、`scripts/check-native-apple-harmony.cjs` | Android `:core/:app/:tv/:automotive` 已编译 debug APK；Apple `HongGuoCore` + iOS/tvOS 与 HarmonyOS NEXT ArkTS/ArkUI 为源码 | Android `:core:test` 21/21 + 3 debug APK aapt2 核验（**未 adb 安装/未真机/未 release 签名**）；Apple/Harmony 22 项静态契约门禁 + 34 XCTest 用例，**未编译未上架**；automotive 无播放器 |
+| 桌面构建扩展 | `package.json`（`build:linux` 等）、`.github/workflows/platform-artifacts.yml`、`docs/linux-desktop-build.md` | Linux AppImage/deb x64 配置（不内置 FFmpeg）；macOS 手动未签名打包工作流开关；Web/Docker/Linux CI job | CI `52544424020` 全绿：产出 AppImage/deb 并安装 deb、启动「红果短剧」主窗口（Xvfb）；macOS 仅静态配置检查，未签名/未打包；**均未作为 6.56 Release 发布** |
 
 边界：上述源码均未改变 Windows 桌面运行逻辑、数据格式与更新链路；`docs/platform-support-matrix.md` 为各平台阶段单一来源。第 2.4 节端口表是目标分工，各平台适配器实现状态以矩阵与 `clients/README.md` 为准。
 

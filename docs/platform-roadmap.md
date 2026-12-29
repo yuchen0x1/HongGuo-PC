@@ -1,7 +1,7 @@
 # HongGuo 多平台产品路线图
 
 更新日期：2026-12-28（北京时间）。
-当前正式版本为 6.55（`v6.55`，2026-12-28 发布，冻结源码 `c9872b04`，Windows x64）；`v6.54` 已冻结但候选失败、未发布，标签不移动。**6.56 为跨平台实施 Wave 1 候选**（`6.56.0`，共享核心/服务契约与 Electron 适配/Sync 参考实现/无头服务端/Web-PWA 原型/原生源码脚手架/Linux-macOS 构建配置；待同提交 CI 与发布，回执见 [release-6.56.md](release-6.56.md)）。S2.1/S2.2 与平台规划/守卫随 6.55 发行，审计快照 `a865fd8`。
+当前正式版本为 6.55（`v6.55`，2026-12-28 发布，冻结源码 `c9872b04`，Windows x64）；`v6.54` 已冻结但候选失败、未发布，标签不移动。**6.56 为跨平台实施 Wave 1 候选，按用户要求未发布新版本**（`6.56.0` 已在 main；Test `52544423984` 与 Platform artifacts `52544424020` 全绿；Android 3 个 debug APK 与 21 JUnit 在本机编译核验；未打 `v6.56` 标签、无 6.56 Release，回执见 [release-6.56.md](release-6.56.md)）。S2.1/S2.2 与平台规划/守卫随 6.55 发行，审计快照 `a865fd8`。
 配套文档：[跨平台架构](cross-platform-architecture.md) · [平台支持矩阵](platform-support-matrix.md) · [S3 现代影院升级计划](modern-cinema-upgrade-plan.md)。
 
 ## 1. 定位与范围
@@ -31,16 +31,18 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 7. **统一产品体验。** 产品名称、品牌视觉、版本体系、用户账号体系、内容数据模型、收藏/追剧规则、播放记录格式、设置项语义、同步协议、更新公告体系在所有平台保持一致语义；UI 必须适应设备。
 8. **按顺序推进，允许前置研究但不提前宣称。** 以下 P0–P10 是开发优先级；可提前做技术调研，但正式承诺与资源投入按阶段门推进。
 
-## 3. 当前快照（2026-12-28）
+## 3. 当前快照（2026-12-29）
+
+> 下列 P1–P10 分节中的「6.56 Wave 1 状态」段落写于 2026-12-28 源码脚手架阶段；**2026-12-29 的真实构建与验收升级以本节和上表为准**（Test `52544423984`、Platform artifacts `52544424020`、Android 本机 `scripts/check-android-build.cjs`）：Linux Ubuntu 达「可安装（仅 CI）」；Web/PWA、Docker、Android 系与 AAOS 占位包达「可构建」；macOS/iOS/tvOS/HarmonyOS 仍「开发中」且未编译。所有非 Windows 平台均未发布、未真机验收。
 
 | 项目 | 事实 |
 | --- | --- |
 | 正式版本 | 6.55（内部 `6.55.0`，2026-12-28 发布，标签 `v6.55`，冻结源码 `c9872b04`） |
-| 当前候选 | 6.56（内部 `6.56.0`，Wave 1；版本/安装器基线/更新说明/回执已就绪，待同提交 CI、Windows 候选与受控发布；见 [release-6.56.md](release-6.56.md)） |
+| 当前候选 | 6.56（内部 `6.56.0`，Wave 1；源码、CI 全绿与真实构建/验收证据已在 main，**按用户要求不发布**；见 [release-6.56.md](release-6.56.md)） |
 | 已发行变更 | 6.55 承接 `a865fd8` 的 S2.1/S2.2 设计系统、独立详情、首页/发现接入与海报 URL 校验，新增路线图/矩阵/架构/Sync v0 与 S3 边界守卫，修复路由检查 CRLF 问题。`v6.54` 冻结后因 Windows 候选失败未发行，标签保留 |
 | 正式平台 | 仅 Windows x64（Windows 10/11 共用 NSIS 安装包；EXE 未签名）；共享资产不等于 Win10 独立功能实测 |
 | 当前安装资产 | `hongguo-downloader-6.55-win-x64-setup.exe`（157,217,080 字节，SHA-256 `a59221d7…fb44`）+ `latest.yml`；历史资产保留 |
-| 其他平台 | 6.56 Wave 1 后矩阵阶段：Ubuntu、macOS、Android 系、iOS/iPadOS、HarmonyOS NEXT、TV 系、AAOS、Web/PWA、Docker/NAS、HongGuo Sync 为**开发中**（依据仅源码/配置/自动化测试/本机冒烟，无安装包、未实机、未发布）；Debian/Fedora/Arch 与其他 Linux、HarmonyOS Android 兼容版本保持未开始 |
+| 其他平台 | 以 [platform-support-matrix.md](platform-support-matrix.md) 为单一证据来源：Ubuntu 为**可安装（仅 CI）**；Web/PWA、Docker、Android 手机/平板/折叠屏、Android TV/Google TV/Fire TV、AAOS 为**可构建**（Web 真实 MP4 验收、Docker 健康检查、Android debug APK + 21 JUnit）；macOS、iOS/iPadOS、tvOS、HarmonyOS NEXT、NAS、Sync 为**开发中**；Debian/Fedora/Arch 与其他 Linux、HarmonyOS Android 兼容版本未开始。**所有非 Windows 平台均未发布、未真机验收、不构成正式支持** |
 | 历史背景 | macOS 曾有正式历史发行，6.2 起退出正式发行；残留构建配置/分支不代表现行支持，6.0/6.1 的待补资产不能当已发布 |
 | 现有可复用能力 | Electron + React、内容模块、下载队列、播放/缓存/转码、账号会话、本机剧库、诊断脱敏、RED CINEMA/Modern Cinema 语义令牌、S2 `src/ui` 与 11 个纯组件模型；6.56 已新增 `src/core`（纯 ESM 共享核心）、`src/services` + `src/platform/{contracts,electron}`（31 方法/12 事件服务契约与 Electron 适配，**尚未接入界面**）、`server/`、`web/`、`clients/` 脚手架与 `conformance/sync` 夹具 |
 | 当前同步能力 | 官方红果账号的播放进度读取/上传（6.47 起，独立来源能力）+ 6.56 HongGuo Sync JS 参考实现（60 项测试通过，未接入任何客户端界面、单命名空间单用户原型、无 TLS/限流/多用户，不宣称可用） |
