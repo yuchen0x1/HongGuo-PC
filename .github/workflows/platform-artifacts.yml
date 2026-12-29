@@ -64,6 +64,17 @@ jobs:
           done
           echo "health check failed after 30 attempts" >&2
           exit 1
+      - name: Export server container image for distribution
+        run: |
+          docker save hongguo-server:ci | gzip -1 > hongguo-server-6.56-docker-image.tar.gz
+          ls -lh hongguo-server-6.56-docker-image.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: true
+          name: hongguo-server-image
+          path: hongguo-server-6.56-docker-image.tar.gz
+          if-no-files-found: error
+          retention-days: 14
       - name: Show container logs
         if: always()
         run: docker logs hongguo-ci 2>&1 || true
