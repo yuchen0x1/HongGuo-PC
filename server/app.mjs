@@ -568,7 +568,8 @@ export function createApp(options = {}) {
       log('error', { msg: 'request failed', requestId, method, pathname, code: safe.error.code, message: safe.error.message });
       if (!res.headersSent) {
         if (pathname === '/api' || pathname.startsWith('/api/')) {
-          sendJson(res, statusForCode(safe.error.code), safe, { 'X-Request-Id': requestId });
+          // 未预期异常只记录脱敏后的服务端日志，响应统一为不含异常/堆栈信息的通用信封。
+          sendJson(res, statusForCode(safe.error.code), fail('INTERNAL', '服务器内部错误', { source: 'server' }), { 'X-Request-Id': requestId });
         } else {
           sendText(res, 500, 'Internal Server Error');
         }
