@@ -120,8 +120,9 @@ for (const full of allFiles) {
 
 for (const full of allFiles) {
   if (!/\.(kt|kts|xml|md|toml|properties|pro|gitignore)$/i.test(full) && path.basename(full) !== '.gitignore') continue;
-  const text = fs.readFileSync(full, 'utf8');
-  if (text.includes('\r')) fail(`CRLF line endings found (must be LF): ${rel(full)}`);
+  // Windows CI 检出会把 LF 转为 CRLF（与 check-routes.cjs 一致）；仅拒绝孤立 CR 与控制字符。
+  const text = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
+  if (text.includes('\r')) fail(`stray CR line ending found: ${rel(full)}`);
 }
 
 // ---------- 3. XML 解析（@xmldom/xmldom） ----------
