@@ -149,7 +149,9 @@ jobs:
     # 常规 push/PR 只运行静态配置检查。真实打包（未签名、未公证、仅宿主架构）需手动触发并勾选 build_macos：
     # scripts/setup-ffmpeg-mac.js 会在 macOS runner 上从固定源码编译 FFmpeg/x264（依赖外网、pkg-config，
     # 且 arm64 需要 Apple Silicon runner），在 CI 实际验证前不让每次 PR 都承担高成本且可能失败的编译。
-    runs-on: macos-latest
+    # 常规 push/PR 的静态配置检查不依赖 macOS；只在手动勾选 build_macos 时才占用 macOS runner，
+    # 避免 macOS 公共队列等待导致整个工作流被排队取消。
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.build_macos && 'macos-latest' || 'ubuntu-24.04' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
