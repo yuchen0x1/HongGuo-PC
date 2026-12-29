@@ -11,7 +11,10 @@ java {
 }
 
 kotlin {
-    jvmToolchain(17)
+    // 产出 JVM 17 字节码；不强制要求本机安装 JDK 17，JDK 21 亦可编译（见 README 工具链说明）。
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }
 
 dependencies {

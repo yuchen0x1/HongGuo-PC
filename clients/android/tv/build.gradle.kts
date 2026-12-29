@@ -37,6 +37,11 @@ android {
 
     kotlinOptions {
         jvmTarget = "17"
+        // androidx.tv:tv-material 1.0.0-alpha10 的组件标注为实验性，需显式 opt-in 才能编译。
+        freeCompilerArgs += listOf(
+            "-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api",
+            "-opt-in=androidx.tv.foundation.ExperimentalTvFoundationApi",
+        )
     }
 
     buildFeatures {

@@ -219,8 +219,10 @@ class CoreRulesTest {
         val progress = PlaybackProgress(seriesId = "1001", vid = "ep1", vidIndex = 1, positionSec = 30.0, durationSec = 100.0)
         assertEquals(30.0, PlaybackRules.resumePosition(progress), 0.0001)
         assertEquals(30.0, PlaybackRules.computeResumePosition(progress), 0.0001)
-        // 显式 duration 优先且会重新裁剪
-        assertEquals(49.0, PlaybackRules.resumePosition(progress, 50.0), 0.0001)
+        // 显式 duration 优先且会重新裁剪：position < duration-1 时保持原位置，
+        // position > explicitDuration-1 时裁剪到 explicitDuration-1（与 JS computeResumePosition 一致）
+        assertEquals(30.0, PlaybackRules.resumePosition(progress, 50.0), 0.0001)
+        assertEquals(24.0, PlaybackRules.resumePosition(progress, 25.0), 0.0001)
         // completed -> 0
         assertEquals(0.0, PlaybackRules.resumePosition(progress.copy(completed = true)), 0.0)
         // 负数位置按 0 处理

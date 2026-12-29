@@ -238,7 +238,11 @@ check('linux-desktop job builds and uploads the AppImage and deb candidates', ()
 check('macos-desktop job stays unsigned and only packages on manual dispatch', () => {
   const { jobs, raw } = workflow();
   const job = jobs['macos-desktop'];
-  assert.match(String(job['runs-on']), /^macos/, 'macos-desktop must run on macOS');
+  // 常规静态检查在 Ubuntu 运行以避免 macOS 公共队列等待；仅手动 build_macos 时才占用 macOS runner。
+  assert.ok(
+    /macos-latest/.test(String(job['runs-on'])) && /inputs\.build_macos/.test(String(job['runs-on'])),
+    'macos-desktop must reserve macos-latest only for manual build_macos dispatch'
+  );
   assert.equal(job['timeout-minutes'], 40);
   const text = jobText(job);
   const staticStep = findStep(job, step => String(step.run || '').includes('scripts/check-platform-desktop-config.cjs'));

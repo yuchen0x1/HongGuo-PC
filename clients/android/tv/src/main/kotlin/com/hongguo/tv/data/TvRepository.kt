@@ -22,7 +22,7 @@ data class TvSeriesDetail(val series: Series, val episodes: List<Episode>)
 data class TvPlayInfo(val seriesId: String, val vid: String, val sources: List<String>)
 
 /**
- * 电视端只读 HTTP 仓库（HttpURLConnection + org.json），访问 HongGuo 服务端 `/api/*`：
+ * 电视端只读 HTTP 仓库（HttpURLConnection + org.json），访问 HongGuo 服务端 `/api/...`：
  * `/api/health`、`/api/catalog/home`、`/api/search`、`/api/series/{id}`、`/api/series/{id}/play`。
  *
  * 仅接受 HTTPS；播放地址只交给播放器，不写日志。阻塞调用，需在 IO 线程执行。

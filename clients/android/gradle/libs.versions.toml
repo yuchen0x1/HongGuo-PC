@@ -1,6 +1,6 @@
 # 版本目录：AGP / Kotlin / Compose BOM / Media3 / AndroidX TV 等。
-# 注意：以下版本号在离线环境中编写、未经 Gradle 解析验证；联网后首次同步请按 Google Maven /
-# Maven Central 实际可用版本核对（尤其是 androidx.tv 的 alpha 版本与 Media3 次版本）。
+# 已在 Google Maven 实测解析：androidx.tv 的 tv-material 最高 alpha 为 1.0.0-alpha10，
+# 且它对 tv-foundation 有严格版本约束 [1.0.0-alpha10]，故两者保持同版本。
 [versions]
 agp = "8.7.3"
 kotlin = "2.0.21"
@@ -9,8 +9,8 @@ lifecycle = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2024.10.01"
 media3 = "1.5.1"
-tvFoundation = "1.0.0-alpha11"
-tvMaterial = "1.0.0-alpha11"
+tvFoundation = "1.0.0-alpha10"
+tvMaterial = "1.0.0-alpha10"
 junit = "4.13.2"
 
 [libraries]

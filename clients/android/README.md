@@ -1,58 +1,99 @@
-# HongGuo Android 系客户端（源码脚手架）
+# HongGuo Android 系客户端（已本地编译，未实机验收）
 
-> **状态：源码脚手架 —— 未编译、未安装、未实机/模拟器验证，没有任何构建工件。**
+> **状态：2026-12-29 已在本机 Windows 完成真实 Gradle 构建与 APK 核验（`:core:test` 21/21 通过，3 个 debug APK 产出并通过 `aapt2` 校验）。**
 >
-> 当前开发机为 Windows，且**没有 Android SDK、没有 Gradle、没有 adb、没有网络**，无法解析依赖或产出 APK/AAB。
-> 本目录只把平台工程骨架、共享协议模型和关键平台约束落成可读的 Kotlin/Gradle 源码，便于在联网的 Android Studio / Gradle 环境继续。
-> 平台支持矩阵（`docs/platform-support-matrix.md`）中的 Android 手机 / 平板 / 折叠屏 / Android TV / Google TV / Fire TV / Android Automotive OS 仍为「未开始」，本目录不构成平台支持证据。
+> **仍未做**：无真机/模拟器安装与运行、无真实上游内容播放验收、无 release 构建与发布签名；debug APK 仅使用 Android SDK 自动生成的 debug 签名。
+> 平台支持矩阵（`docs/platform-support-matrix.md`）中的 Android 手机 / 平板 / 折叠屏 / Android TV / Google TV / Fire TV / Android Automotive OS 仍为「未开始」，本目录的编译产物不构成平台支持证据或正式支持声明。
 
 ## 1. 模块表
 
-| 模块 | 路径 | 插件 | 关键依赖 | 内容 | 状态 |
+| 模块 | 路径 | 插件 | 关键依赖 | 内容 | 编译状态 |
 | --- | --- | --- | --- | --- | --- |
-| `:core` | `core/` | `java-library` + `kotlin("jvm")` | JUnit 4（仅测试） | 纯 Kotlin/JVM 模型与规则：`Models.kt`、`EntityIds.kt`、`SettingsRules.kt`、`PlaybackRules.kt`、`SyncEnvelope.kt`，与 JS `src/core/*.mjs` 语义对齐（不引用任何 Android API） | 源码；JUnit 测试**未运行** |
-| `:app` | `app/` | `com.android.application` + Kotlin + Compose | Compose BOM、Material3、Activity Compose、Lifecycle、Media3（exoplayer/ui/session） | 手机 / 平板 / 折叠屏：Compose 自适应双栏（`NavigationBar` ↔ `NavigationRail`）、边到边、Media3 `ExoPlayer`+`PlayerView` 播放页、`MediaSessionService` 前台播放服务、SharedPreferences 资料库、HTTP 内容仓库 | 源码；未编译/未安装 |
-| `:tv` | `tv/` | `com.android.application` + Kotlin + Compose | Compose for TV（`androidx.tv:tv-foundation`、`androidx.tv:tv-material`）、Media3（exoplayer/ui） | Android TV / Google TV / Fire TV：10 英尺独立首页（顶栏 首页/搜索/我的 + `TvLazyColumn`/`TvLazyRow` 内容架）、D-pad 焦点与焦点记忆（`FocusRequester` + `rememberSaveable`）、方向键播放页 | 源码；未编译/未在 TV 模拟器或实机验证 |
-| `:automotive` | `automotive/` | `com.android.application` + Kotlin + Compose | 仅 Compose（**不含 Media3/播放器**） | Android Automotive OS：`AutomotivePolicy` 安全门（仅明确驻车且非 UX 限制才允许进入视频界面；受限时不可用媒体键恢复）、极简安全提示页 | 源码；**政策/类别/OEM 审核前不发布**，无播放器实现 |
+| `:core` | `core/` | `java-library` + `kotlin("jvm")` | JUnit 4（仅测试） | 纯 Kotlin/JVM 模型与规则：`Models.kt`、`EntityIds.kt`、`SettingsRules.kt`、`PlaybackRules.kt`、`SyncEnvelope.kt`，与 JS `src/core/*.mjs` 语义对齐（不引用任何 Android API） | 已编译；JUnit 21/21 通过 |
+| `:app` | `app/` | `com.android.application` + Kotlin + Compose | Compose BOM、Material3、Activity Compose、Lifecycle、Media3（exoplayer/ui/session） | 手机 / 平板 / 折叠屏：Compose 自适应双栏（`NavigationBar` ↔ `NavigationRail`）、边到边、Media3 `ExoPlayer`+`PlayerView` 播放页、`MediaSessionService` 前台播放服务、SharedPreferences 资料库、HTTP 内容仓库 | 已编译出 `app-debug.apk`；未安装/未实机验证 |
+| `:tv` | `tv/` | `com.android.application` + Kotlin + Compose | Compose for TV（`androidx.tv:tv-foundation`、`androidx.tv:tv-material` 均 `1.0.0-alpha10`）、Media3（exoplayer/ui） | Android TV / Google TV / Fire TV：10 英尺独立首页（顶栏 首页/搜索/我的 + `TvLazyColumn`/`TvLazyRow` 内容架）、D-pad 焦点与焦点记忆（`FocusRequester` + `rememberSaveable`）、方向键播放页 | 已编译出 `tv-debug.apk`；未在 TV 模拟器或实机验证 |
+| `:automotive` | `automotive/` | `com.android.application` + Kotlin + Compose | 仅 Compose（**不含 Media3/播放器**） | Android Automotive OS：`AutomotivePolicy` 安全门（仅明确驻车且非 UX 限制才允许进入视频界面；受限时不可用媒体键恢复）、极简安全提示页 | 已编译出 `automotive-debug.apk`；**政策/类别/OEM 审核前不发布**，无播放器实现 |
 
 根工程文件：`settings.gradle.kts`、`build.gradle.kts`、`gradle.properties`、`gradle/libs.versions.toml`、`gradle/wrapper/gradle-wrapper.properties`、`.gitignore`。
 
-## 2. 版本与工具链（均未联网校验）
+## 2. 实测工具链与版本
 
-- Gradle `8.9`（仅提供 `gradle-wrapper.properties`，**没有提交 `gradle-wrapper.jar`**）。
-- Android Gradle Plugin `8.7.3`、Kotlin `2.0.21`（含 `org.jetbrains.kotlin.plugin.compose`，Kotlin 2.0 起 Compose 编译器随 Kotlin 发布）。
-- `compileSdk = 35`、`targetSdk = 35`；`:app`/`:tv` `minSdk = 26`，`:automotive` `minSdk = 29`。JDK 17。
-- Compose BOM `2024.10.01`、Media3 `1.5.1`、`androidx.tv:tv-foundation` / `tv-material` `1.0.0-alpha11`（TV 库版本为离线估计值，联网后请按 Google Maven 实际可用版本核对并同步修改 `gradle/libs.versions.toml`）。
-- `PlaybackService` 使用 Media3 `DefaultMediaNotificationProvider.Builder#setChannelId/setChannelName` 与 `setSmallIcon`（`@OptIn(UnstableApi::class)`）；若所选 Media3 次版本 API 有差异，以官方文档为准调整。
+本机（Windows 11 x64，中文工程路径）实测可用版本：
 
-## 3. 构建前置与命令（未执行，供联网环境参考）
+| 组件 | 实测版本 / 位置 |
+| --- | --- |
+| JDK | `21.0.13.1+2`（Eclipse Adoptium，本机 `C:/Users/18155/AppData/Local/AndroidAnalysis/jdk/jdk-21.0.13.1+2`） |
+| Gradle | `8.9`（`.local/toolchains/gradle-8.9/bin/gradle.bat`，不提交 wrapper jar） |
+| AGP / Kotlin | `8.7.3` / `2.0.21`（含 `org.jetbrains.kotlin.plugin.compose`） |
+| Android SDK | `.local/toolchains/android-sdk`：`platforms/android-35`、`build-tools/35.0.0`（AGP 另自动安装 `34.0.0`）、`platform-tools`、`licenses` 已接受 |
+| Gradle User Home | `.local/toolchains/gradle-home`（缓存依赖，不入库） |
+| Compose / Media3 / TV | Compose BOM `2024.10.01`、`androidx.media3:1.5.1`、`androidx.tv:tv-foundation` 与 `tv-material` `1.0.0-alpha10`（Google Maven 实测存在，**`tv-material` 没有 `1.0.0-alpha11` 且对 `tv-foundation` 有严格约束 `[1.0.0-alpha10]`**） |
 
-1. 安装 JDK 17、Android SDK（Platform 35、Build-Tools、Platform-Tools）。
-2. 在 Android Studio（Koala/Ladybug 及以上）直接 `Open` 本目录 `clients/android`，同意同步；或在已安装 Gradle 8.9 的终端执行：
+编译配置：`compileSdk = 35`、`targetSdk = 35`；`:app`/`:tv` `minSdk = 26`，`:automotive` `minSdk = 29`；所有模块输出 JVM 17 字节码。
 
-   ```bash
-   cd clients/android
-   gradle wrapper --gradle-version 8.9   # 本仓库没提交 wrapper jar，先生成或用 Android Studio 自动生成
-   ./gradlew :core:test                  # JVM 单元测试（CoreRulesTest）
-   ./gradlew :app:assembleDebug -PhongguoApiBase=https://your-hongguo-server.example
-   ./gradlew :tv:assembleDebug -PhongguoApiBase=https://your-hongguo-server.example
-   ./gradlew :automotive:assembleDebug
-   ```
+中文路径适配（都是真实构建需要，不是跳过校验）：
+- `settings.gradle.kts` 移除 `gradlePluginPortal()`（本机网络下该源超时，所需插件均在 `google()` + `mavenCentral()`）。
+- `gradle.properties` 设 `android.overridePathCheck=true`（AGP 默认拒绝非 ASCII 工程路径；本项目无 C++ 原生源码）。
+- `gradle.properties` 设 `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=COMPAT`：JDK 21 的 `COMPAT` 使用 Windows 原生编码（zh_CN 为 GBK）写 Gradle worker `@argfile`，与 JVM 读取 `@argfile` 的原生编码一致，避免中文路径下报 `ClassNotFoundException: worker.org.gradle.process.internal.worker.GradleWorkerMain`；Kotlin/Gradle 源码仍为 UTF-8。
+- 调用 Gradle 时须提供**可写的 `TEMP`/`TMP`**（否则 Kotlin 编译器 daemon 会尝试在 `C:\WINDOWS` 创建 `.alive` 文件并 `AccessDeniedException`）。
 
-3. 服务端地址：`:app` 与 `:tv` 通过 Gradle 属性 `hongguoApiBase` 注入 `BuildConfig.HONGGUO_API_BASE`，默认值 `https://hongguo.example.invalid`（不可解析占位域名）。三段代码只接受 **HTTPS**，Manifest 均为 `usesCleartextTraffic="false"`，不提供明文回退；本机联调可经由 HTTPS 反向代理或受信测试证书，**不要**把签名播放地址写入日志或提交到仓库。
-4. 服务端点（与 `server/` 的 `AppResult` 信封一致）：`GET /api/health`、`/api/catalog/home`（仅 TV）、`/api/search?q=&page=`、`/api/series/{id}`、`/api/series/{id}/play?vid=&quality=`。若服务端尚未实现或不可达，界面显示中文错误与错误码，不伪造片单。
+## 3. 可复现命令与实测结果
+
+### 3.1 一键检查（推荐）
+
+```bash
+node scripts/check-android-build.cjs
+```
+
+脚本先检测 JDK 21 / Gradle 8.9 / SDK 35 / build-tools 35.0.0 是否就绪：
+- **就绪**：执行下方 Gradle 命令，解析 JUnit XML，用 `aapt2 dump badging` 与 `aapt2 dump xmltree` 核验三个 APK，并复制到 `.local/analysis/android-build/apks/`（`.local/` 已 gitignore）。
+- **缺失**：输出 `[SKIP] 未安装 Android 工具链` 与具体缺失项，不伪装 PASS；可用 `--strict` 让 CI 在缺失时以非零码退出，用 `--check-toolchain` 仅检查工具链。
+
+### 3.2 直接执行 Gradle（bash / Git Bash，最小环境变量）
+
+```bash
+ROOT="E:/移动云盘同步盘/GitHub项目/红果短剧"
+JDK="C:/Users/18155/AppData/Local/AndroidAnalysis/jdk/jdk-21.0.13.1+2"
+cd "$ROOT/clients/android"
+env -i \
+  PATH="/usr/bin:/bin:/c/Windows/System32:/c/Windows" \
+  TEMP="$ROOT/.local/analysis/android-build/tmp" \
+  TMP="$ROOT/.local/analysis/android-build/tmp" \
+  JAVA_HOME="$JDK" \
+  ANDROID_HOME="$ROOT/.local/toolchains/android-sdk" \
+  ANDROID_SDK_ROOT="$ROOT/.local/toolchains/android-sdk" \
+  GRADLE_USER_HOME="$ROOT/.local/toolchains/gradle-home" \
+  "$ROOT/.local/toolchains/gradle-8.9/bin/gradle.bat" \
+  --no-daemon :core:test :app:assembleDebug :tv:assembleDebug :automotive:assembleDebug --console=plain
+```
+
+服务端基地址：`:app` 与 `:tv` 通过 `-PhongguoApiBase=https://...` 覆盖 `BuildConfig.HONGGUO_API_BASE`，默认 `https://hongguo.example.invalid`（不可解析占位域名）。三段代码只接受 **HTTPS**，Manifest 均为 `usesCleartextTraffic="false"`，不提供明文回退；不要把签名播放地址写入日志或提交到仓库。
+服务端点（与 `server/` 的 `AppResult` 信封一致）：`GET /api/health`、`/api/catalog/home`（仅 TV）、`/api/search?q=&page=`、`/api/series/{id}`、`/api/series/{id}/play?vid=&quality=`。若服务端尚未实现或不可达，界面显示中文错误与错误码，不伪造片单。
+
+### 3.3 实测结果（2026-12-29）
+
+- `BUILD SUCCESSFUL in 36s`（113 actionable tasks）；`:core:test` → **21 tests, 0 failures, 0 errors, 0 skipped**（`core/build/test-results/test/TEST-com.hongguo.core.CoreRulesTest.xml`）。
+- 三个 APK 均由 `aapt2 dump badging` + `aapt2 dump xmltree` 核验通过，保留于 `.local/analysis/android-build/apks/`：
+
+| APK | 大小（字节） | 包名 | 版本 | minSdk / targetSdk / compileSdk | 入口与关键组件 | 权限 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `app-debug.apk` | 13,560,862 | `com.hongguo.android` | `0.1.0-scaffold` (1) | 26 / 35 / 35 | `MainActivity`（LAUNCHER, exported=true）、`PlaybackService`（service, mediaPlayback） | INTERNET、POST_NOTIFICATIONS、FOREGROUND_SERVICE、FOREGROUND_SERVICE_MEDIA_PLAYBACK、WAKE_LOCK（+ AndroidX 自动声明的 ACCESS_NETWORK_STATE、动态接收器权限） |
+| `tv-debug.apk` | 10,947,575 | `com.hongguo.tv` | `0.1.0-scaffold` (1) | 26 / 35 / 35 | `MainActivity`（LEANBACK_LAUNCHER, exported=true） | INTERNET（+ AndroidX 自动声明） |
+| `automotive-debug.apk` | 22,414,811 | `com.hongguo.automotive` | `0.1.0-scaffold` (1) | 29 / 35 / 35 | `MainActivity`（exported=false，无 LAUNCHER） | 无应用权限（仅 AndroidX 自动声明的动态接收器权限） |
+
+- 真实编译中修复的源码/配置问题：`TvRepository.kt` 块注释中的 `/api/*` 触发 Kotlin 嵌套注释未闭合；`tv/build.gradle.kts` 显式 opt-in `ExperimentalTvMaterial3Api` / `ExperimentalTvFoundationApi`；`CoreRulesTest.kt` 中 `resumePosition` 显式 duration 用例期望值与 JS `computeResumePosition` 不一致（改为 30.0/50.0 与 24.0/25.0 两条断言）；`libs.versions.toml` 的 TV 库版本修正为已发布的 `1.0.0-alpha10`。
 
 ## 4. 各模块说明
 
 ### 4.1 `:core`（与 JS 共享核心语义对齐）
 
-> 说明：本模块在 W1 的 JS 核心（`src/core/models.mjs`、`settings.mjs`、`playback.mjs`、`sync/protocol.mjs`）落地后已按其实现对齐；跨语言 conformance 夹具尚未接入。
+> 说明：本模块在 W1 的 JS 核心（`src/core/models.mjs`、`settings.mjs`、`playback.mjs`、`sync/protocol.mjs`）落地后已按其实现对齐；跨语言 conformance 夹具**未运行**。
 
 - `EntityIds`：`series:<seriesId>:episode:<vid>`（`episodeKey`/`progressEntityId`）、`series:<seriesId>:resume`、`library:<seriesId>`、`watch:<seriesId>:<vid>`、`settings:user`、`device:<deviceId>`、`download:<owner>:<taskId>`，与 `src/core/models.mjs` 字符串格式一致。
 - `SettingsRules`：`DEFAULT_SETTINGS`、`SYNCABLE_KEYS`（`locale`、`theme`、`playback.autoNext`、`playback.defaultQuality`、`playback.volume`、`downloads.quality`、`notifications.enabled`）、`DEVICE_LOCAL_KEYS`（`proxy`、`downloadDirectory`、`windowBounds`、`closeToTray`、`gpuSafeMode`、`zoomFactor`、`trayEnabled`、`deviceLocal`）、`validatePatch`、`applyPatch`、`pickSyncable`。归一化与 JS 一致：`theme`/`quality` 去空白转小写、`volume` 限 0..1 并四舍五入到 3 位小数、`locale` 按 BCP-47 风格归一化；补丁中嵌套字段优先于扁平点分键；设备本地字段不进入同步载荷。
 - `PlaybackRules`：`pickNextEpisode`（按 `vidIndex` 排序，并列按 `vid`、再按原顺序；`autoNext=false` 返回 `null`）、`resumePosition` / `computeResumePosition`（无进度或 `completed` → 0；时长已知时裁剪到 `[0, duration-1]`，时长未知时仅保证非负；四舍五入到 0.1 秒——与 `src/core/playback.mjs` 一致）；另含 `pickPreviousEpisode`。
 - `SyncEnvelope`：`validateChange`、`normalizeUpdatedAt`、`compareOps` 总排序 `(updatedAt, deviceId, opId)`、`parseEntityId` 对齐 `src/core/sync/protocol.mjs` 的基础规则（错误码如 `OP_ID_INVALID`、`ENTITY_ID_MISMATCH`）。**仅覆盖信封与排序**：完整冲突合并（逐字段合并、观看/进度代际与墓碑、`resetGeneration`/意图优先级、下载元数据 owner 等）与协议协商（N/N-1）尚未移植，后续必须以 JS `src/core/sync/conflict.mjs` 与 conformance 夹具为准逐条补齐并加测试；在此之前不得声称 HongGuo Sync 可用（P10）。
-- 测试 `core/src/test/kotlin/com/hongguo/core/CoreRulesTest.kt`（JUnit4）覆盖 EntityIds / Settings / Playback / 信封校验与排序，**本机没有运行**。
+- 测试 `core/src/test/kotlin/com/hongguo/core/CoreRulesTest.kt`（JUnit4）覆盖 EntityIds / Settings / Playback / 信封校验与排序，**已在本机真实运行：21/21 通过**。
 
 ### 4.2 `:app`（手机 / 平板 / 折叠屏）
 
@@ -81,24 +122,28 @@
 - **发布门槛**：Google Play for AAOS、OEM 与系统版本的政策/类别审核通过前**不得发布本模块**；若视频类别不被允许，应改为合规的音频/媒体控制形态或延后，并在路线图/矩阵记录原因。
 - `DrivingStateSource` 的真实实现与 `AutomotivePolicy` 目前**没有 JVM 单元测试**（后续可把 `AutomotivePolicy.kt` 移入 `:core` 或新增测试模块）。
 
-## 5. 静态检查（不是编译）
+## 5. 检查脚本
 
 ```bash
-node scripts/check-native-android.cjs
+node scripts/check-native-android.cjs   # 静态结构与文本断言（不是编译）
+node scripts/check-android-build.cjs    # 真实工具链构建 + JUnit + aapt2 APK 核验
 ```
 
-该脚本只做静态结构与文本断言：文件存在性、XML 可被 `@xmldom/xmldom` 解析、Manifest 权限/组件/特性、`libs.versions.toml` 别名与 `libs.*` 引用一致、Kotlin 关键符号与禁用词（无 Electron/Node 引用、无绝对本机路径/密钥）。**通过它不代表可编译、可安装或可运行。**
+- `check-native-android.cjs` 只做静态结构与文本断言：文件存在性、XML 可被 `@xmldom/xmldom` 解析、Manifest 权限/组件/特性、`libs.versions.toml` 别名与 `libs.*` 引用一致、Kotlin 关键符号与禁用词、README 披露语句。**通过它不代表已编译、已安装或可运行；未编译前不要把它当作构建证据**。该脚本目前会遍历 `clients/android/.gradle/` 与 `*/build/` 内的生成文件，因此在真实 Gradle 构建后运行会因生成物的 CRLF/二进制而报错；执行真实构建前清理生成目录，或由脚本维护者排除这两个 gitignore 目录。
+- `check-android-build.cjs` 是真实构建门禁：工具链就绪时执行 Gradle 并核验 APK；未安装工具链时明确跳过，不伪装 PASS。
 
-## 6. 后续验证清单（必须在真实环境执行并记录证据）
+## 6. 仍未验证清单（不得声称已实机验收或正式支持）
 
-- [ ] 联网后首次 Gradle 同步：核对 `libs.versions.toml` 全部版本可解析（尤其 `androidx.tv` alpha 与 Media3 1.5.1 的通知 Provider API）。
-- [ ] `:core:test` 通过；把 `CoreRulesTest` 期望值与 JS `src/core` 及 conformance 夹具做跨语言比对；再补冲突规则完整移植与测试。
-- [ ] 手机 / 平板 / 折叠屏真机（或等效模拟器）：安装启动、折叠展开/旋转/分屏状态保持、48dp 触控目标与 TalkBack 语义、深浅色主题。
-- [ ] 真实分集播放：H.264/AAC 的 HLS 或 MP4 解码、ByteVC2 分集不支持提示、断网/过期地址错误文案、播放结束自动连播。
+- [x] 联网后首次 Gradle 同步与依赖解析：`libs.versions.toml` 全部版本已在 Google Maven 实测可解析（含 TV alpha 版本与 Media3 1.5.1）。
+- [x] `:core:test` 21/21 通过；三个模块 `assembleDebug` 成功；`aapt2` 核验包名/版本/SDK/权限/组件。
+- [ ] 跨语言 conformance 夹具比对（Kotlin `:core` vs JS `src/core`）**未运行**；完整冲突合并与协议协商尚未移植，不得声称 HongGuo Sync 可用。
+- [ ] 真机或模拟器安装与启动：未执行 `adb install`，未验证折叠展开/旋转/分屏状态保持、48dp 触控目标与 TalkBack 语义、深浅色主题。
+- [ ] 真实分集播放：未连真实上游服务端，H.264/AAC 的 HLS 或 MP4 解码、ByteVC2 不支持提示、断网/过期地址错误文案、播放结束自动连播均未验收。
 - [ ] 后台播放：`PlaybackService` 前台通知（Android 13+ `POST_NOTIFICATIONS` 授权与拒绝两种路径）、通知栏/锁屏/耳机媒体键控制、`onTaskRemoved` 行为、厂商省电策略；并把 `PlayerScreen` 改为 `MediaController` 连接同一 `MediaSession`。
 - [ ] 下载：SAF 目录授权与持久 URI 权限、前台服务下载队列、暂停/恢复/重试/空间不足（本轮**未实现**，只有 `DownloadStatus` 枚举与说明）。
 - [ ] TV 模拟器/实机：D-pad 全流程、焦点不丢失、内容架滚动、长时间播放、Fire TV 遥控器差异、320×180 真实 Banner 与商店上架要求。
 - [ ] AAOS：OEM 模拟器/实机驻车↔行驶切换、UX 限制激活瞬间暂停（接入播放器后）、媒体键不能恢复、真实 `DrivingStateSource` 接入、政策/类别/OEM 审核结论记录到矩阵。
+- [ ] release 构建与发布签名：目前仅有 debug 签名 APK，未配置 keystore、未做 R8/资源收缩、未做上架合规检查。
 - [ ] 凭据与安全：如后续加入登录，只允许 Android Keystore/加密存储，拒绝明文回退；继续禁止日志输出签名播放地址。
 
 ## 7. 与仓库其他部分的关系

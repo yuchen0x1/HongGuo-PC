@@ -79,9 +79,11 @@ const REQUIRED_FILES = [
   'automotive/src/main/res/values/colors.xml',
 ];
 
+const GENERATED_DIRS = new Set(['.gradle', 'build']);
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory() && GENERATED_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, out);
     else out.push(full);
