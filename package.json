@@ -45,12 +45,10 @@
     "vite": "^8.4.0"
   },
   "overrides": {
-    "source-map-js": "1.2.2",
     "tar": "8.2.2",
     "cross-spawn": "8.0.0",
     "@electron/asar": "4.3.4",
     "semver": "7.8.6",
-    "minimatch": "11.0.25",
     "app-builder-lib": {
       "minimatch": "11.0.25",
       "ejs": {

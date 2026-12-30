@@ -7,7 +7,7 @@
 
 ## 🔧 改进与优化
 
-- **依赖安全锁定**：tar 固定 8.2.2、minimatch 固定 11.0.25、semver 统一 7.8.6；恢复被重复键丢弃的 `@electron/asar` 4.3.4、`cross-spawn` 8.0.0、`source-map-js` 1.2.2 与嵌套 minimatch 3.1.5 / 5.1.9 覆盖，并同步重新生成 `package-lock.json`。
+- **依赖安全锁定**：tar 固定 8.2.2、minimatch 11.0.25（作用域限定在 app-builder-lib 与 @electron/universal）、semver 统一 7.8.6；恢复被重复键丢弃的 `@electron/asar` 4.3.4、`cross-spawn` 8.0.0 与嵌套 minimatch 3.1.5 / 5.1.9 锁定，并同步重新生成 `package-lock.json`。
 - **Android 后台播放（源码）**：手机播放页改用 MediaController 连接 PlaybackService，接通媒体通知、锁屏与耳机媒体键控制、后台进度采样和本机续播；仅在 debug APK 与 JVM 测试层面验证，未真机、未签名发布。
 - **版本与升级基线**：产品版本升至 6.57.0，安装器升级验证基线更新为真实上一正式版 6.56.0。
 
