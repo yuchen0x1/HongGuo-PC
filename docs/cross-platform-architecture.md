@@ -1,7 +1,7 @@
 # HongGuo 跨平台架构：现状审计与目标边界
 
-更新日期：2026-12-28（北京时间）。
-源码审计来源：`a865fd8`（S2.1/S2.2）；当前正式版为 6.56（`v6.56`，冻结源码 `a37c5186`，Windows x64）。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。**跨平台实施 Wave 1 的其他真实工件以预发布 `v6.56-beta.2` 提供**（回执见 [release-6.56.md](release-6.56.md)）：第 1–8 节的审计与目标边界保留，6.56 已落地的实现范围、位置与限制见第 11 节；实现存在不等于已接入桌面界面或平台已支持。
+更新日期：2026-12-30（北京时间）。
+源码审计来源：`a865fd8`（S2.1/S2.2）；当前正式版为 6.57（`v6.57`，冻结源码 `79bd329e`，Windows x64；6.56→6.57 应用内更新 `52758958497` 通过）。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。**跨平台实施 Wave 1 的其他真实工件以预发布 `v6.56-beta.2` 提供**（6.56 回执见 [release-6.56.md](release-6.56.md)，6.57 回执见 [release-6.57.md](release-6.57.md)）：第 1–8 节的审计与目标边界保留，6.56 已落地的实现范围、位置与限制见第 11 节；实现存在不等于已接入桌面界面或平台已支持。
 关联文档：[平台路线图](platform-roadmap.md) · [平台支持矩阵](platform-support-matrix.md) · [S3 现代影院升级计划](modern-cinema-upgrade-plan.md)。
 
 本文区分**源码事实**、**目标架构设计**和**尚未实现的协议**。目标架构是后续增量迁移的边界，不代表这些模块已经存在；本轮不进行大规模跨平台重写，也不改变现有 Windows 版本的运行路径和数据格式。6.56 的新增代码为共享核心/服务层/Sync/服务端/Web/原生脚手架的候选实现，桌面运行路径（`main.js`、`preload.js`、现有界面）未改。
@@ -14,7 +14,7 @@
 4. **平台差异不能靠分支堆叠。** `main.js` 与 `src/native` 非测试 `.js/.cjs` 有 38 处 `process.platform` 文本引用（含注释；统计于 `a865fd8`），包含 `win32` 托盘/便携/更新/GPU 检测、`darwin` 窗口/Dock、Windows x64 更新限制等。Linux 基本未验证，macOS 仅有历史发行和残留构建配置。
 5. **同步协议已有 JS 参考实现，但未接入客户端。** 本地是单个 `data.json`（设置、任务、剧集档案、播放进度、合并任务）加 `localStorage` 界面状态；`data.json` 没有顶层 schema 版本、设备 ID、数据版本号或删除墓碑。6.47 起的官方账号播放进度读取/上传是**平台账号能力**，不是 HongGuo Sync。6.56 新增 `src/core/sync`、`server/sync` 与 `conformance/sync`（协议 v1 参考实现与单命名空间单用户服务端，60 项测试通过），但**未接入任何客户端界面**，无 TLS/限流/多用户，不宣称可用（第 11 节）。
 6. **目标架构：共享核心 + 平台适配层 + 按设备形态分化的 UI。** 新代码从 S3 起必须遵守服务边界、纯数据模型、统一错误与 Design Token；Electron 的 Node API、IPC、preload 和 `window.electronAPI` 只存在于 Electron 适配层，不得成为共享接口。原生平台通过同一份协议规范与一致性夹具实现核心规则，不强制所有平台共用同一 UI 框架或同一语言实现。
-7. **6.56 Wave 1 候选实现**：共享核心（纯 ESM，9 个模块 + 84 项测试）、服务契约与 Electron 适配（31 方法/12 事件，40 项测试，4 个方法暂无对应实现返回 UNSUPPORTED/NOT_IMPLEMENTED）、Sync 参考实现（60 项测试含 17 项真实 HTTP e2e）、无头服务端（28 项测试）、Web/PWA 原型（70 单元 + 49 项构建/PWA/静态检查）；Android 当前源码已把 MediaController 接到 PlaybackService，接入本机进度续播/后台采样，并通过 core 21 + app 6 JVM 测试及三个 debug APK 核验；Apple/HarmonyOS 仍为源码脚手架与静态结构检查。所有平台仍无 Android/Apple/HarmonyOS 目标设备验收，非正式支持；本次 Android 源码增量未发布到 `v6.56-beta.2`。
+7. **6.56 Wave 1 候选实现**：共享核心（纯 ESM，9 个模块 + 84 项测试）、服务契约与 Electron 适配（31 方法/12 事件，40 项测试，4 个方法暂无对应实现返回 UNSUPPORTED/NOT_IMPLEMENTED）、Sync 参考实现（60 项测试含 17 项真实 HTTP e2e）、无头服务端（28 项测试）、Web/PWA 原型（70 单元 + 49 项构建/PWA/静态检查）；Android 当前源码已把 MediaController 接到 PlaybackService，接入本机进度续播/后台采样，并在分集详情就绪后再准备媒体项（修复 `vidIndex=0` 后台进度竞态），通过 core 21 + app 7 JVM 测试及三个 debug APK 核验；Apple/HarmonyOS 仍为源码脚手架与静态结构检查。所有平台仍无 Android/Apple/HarmonyOS 目标设备验收，非正式支持；该 Android 源码增量随 6.57 源码发布，未生成新的平台工件。
 
 ## 1. 现状审计
 

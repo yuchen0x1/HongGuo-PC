@@ -1,7 +1,7 @@
 # HongGuo 平台支持矩阵
 
 更新日期：2026-12-30（北京时间）。
-当前正式版本 **6.56**（`6.56.0`，2026-12-30 发布，冻结源码 `a37c5186`，Windows x64 安装器 `hongguo-downloader-6.56-win-x64-setup.exe`，SHA-256 `e0fd9119…e1c6`）；上一正式版 6.55（`c9872b04`）与 `latest.yml` 历史资产保留，`v6.54` 失败标签不移动。**跨平台实施 Wave 1 的其他真实工件以预发布 `v6.56-beta.2` 发布**（Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK），均为候选、非正式支持。v6.56 同提交 Test `52548269755`、Windows 候选 `52548269727`、受控发布 `52646260986`、README 同步 `52646371328`、6.55→6.56 应用内更新 `52646741512` 与 Platform artifacts `52548201661` 均成功。回执见 [release-6.56.md](release-6.56.md)。
+当前正式版本 **6.57**（`6.57.0`，2026-12-30 发布，冻结源码 `79bd329e`，Windows x64 安装器 `hongguo-downloader-6.57-win-x64-setup.exe`，157,221,388 字节，SHA-256 `17366fa7…8cd1`）；上一正式版 6.56（`a37c5186`）与 `latest.yml` 历史资产保留，`v6.54` 失败标签不移动。6.57 为维护与安全版本：修复重复 `overrides` 键丢失依赖锁定、更新锁文件（全树审计 0 漏洞）、修复 Android 播放页分集信息竞态；桌面端运行时逻辑未改，6.56→6.57 应用内更新 `52758958497` 通过。**跨平台实施 Wave 1 的其他真实工件仍以预发布 `v6.56-beta.2` 发布**（Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK），均为候选、非正式支持。6.57 同提交 main Test `52755738873`、Platform artifacts `52755738718`、CodeQL `52755738732`、标签 Test `52756603070`、Windows 候选 `52756603196`、受控发布 `52758492645`、README 同步 `52758618078` 均成功。回执见 [release-6.57.md](release-6.57.md) 与 [release-6.56.md](release-6.56.md)。
 规则来源：[平台路线图](platform-roadmap.md) · [跨平台架构](cross-platform-architecture.md) · [S3 升级计划](modern-cinema-upgrade-plan.md)。
 
 本矩阵记录**真实验收状态**，不是宣传页。未达到“正式支持”的平台不得在 README、界面、发行说明或对话中表述为已支持。**可编译不等于正式支持；能启动不等于功能完成。**
@@ -26,8 +26,8 @@
 
 | 平台 | 当前阶段 | 路线图 | 正式发布 | 当前说明 / 下一步 |
 | --- | --- | --- | --- | --- |
-| Windows 11 x64 | 正式支持 | P0 | 是（v6.56） | 当前正式支持范围；与 Windows 10 共用 win-x64 NSIS 安装包。6.56 桌面运行时逻辑不变，仅版本与仓库跨平台基础；6.55→6.56 应用内更新已验证。 |
-| Windows 10 x64 | 正式支持 | P0 | 是（同一安装包 v6.56） | 与 Windows 11 共用安装包，属官方支持范围；但**缺独立 Windows 10 实机验收登记**，属于既有证据缺口；不得把 Windows Server CI 当 Win10 实机。 |
+| Windows 11 x64 | 正式支持 | P0 | 是（v6.57） | 当前正式支持范围；与 Windows 10 共用 win-x64 NSIS 安装包。6.57 桌面运行时逻辑与 6.56 相同，仅依赖/Android 源码修复与文档；6.56→6.57 应用内更新已验证。 |
+| Windows 10 x64 | 正式支持 | P0 | 是（同一安装包 v6.57） | 与 Windows 11 共用安装包，属官方支持范围；但**缺独立 Windows 10 实机验收登记**，属于既有证据缺口；不得把 Windows Server CI 当 Win10 实机。 |
 | Linux · Ubuntu | 可安装（仅 Ubuntu x64 CI 环境） | P1 | 否 | CI `52548201661` 已构建 AppImage + deb x64（不含 FFmpeg），deb 安装后 `/usr/bin/hongguo` 启动并显示「红果短剧」主窗口；以 `v6.56-beta.2` 预发布候选提供，播放/下载/迁移/Wayland/密钥环/实机未验证。 |
 | Linux · Debian | 未开始 | P1 | 否 | 在 Ubuntu 路径稳定后验证稳定版依赖与库版本跨度；本轮无独立目标/验证。 |
 | Linux · Fedora | 未开始 | P1 | 否 | 需验证 Wayland、SELinux、媒体与托盘。 |
@@ -35,7 +35,7 @@
 | Linux · 其他适配发行版 | 未开始 | P1 | 否 | 逐个登记，不做“所有 Linux”笼统承诺。 |
 | macOS · Intel | 开发中 | P2 | 否 | 1.1.9–6.1 曾发布；6.2 起退出正式发行。保留 mac 配置并新增手动未签名打包 CI 开关；本机未构建、未签名/公证/实机。 |
 | macOS · Apple Silicon | 开发中 | P2 | 否 | 同上；需 Developer ID 签名、公证、双架构 FFmpeg 与实机回归。配置不等于支持。 |
-| Android 手机 | 可构建（debug APK） | P3 | 否 | 2026-12-30 本机 `:app:assembleDebug` 产出 `app-debug.apk`（13,578,122 字节，SHA-256 `B7F0E441…ED34FD3`，aapt2 校验通过）；`:core:test` 21/21、`:app:testDebugUnitTest` 6/6 通过；MediaController 已接 PlaybackService，但**未 adb 安装、未真机/模拟器运行、无真实上游播放、无 release 签名**。 |
+| Android 手机 | 可构建（debug APK） | P3 | 否 | 2026-12-30 本机 `:app:assembleDebug` 产出 `app-debug.apk`（13,578,122 字节，SHA-256 `B7F0E441…ED34FD3`，aapt2 校验通过）；`:core:test` 21/21、`:app:testDebugUnitTest` 7/7 通过；MediaController 已接 PlaybackService 并在详情就绪后准备媒体项，但**未 adb 安装、未真机/模拟器运行、无真实上游播放、无 release 签名**。 |
 | Android 平板 | 可构建（debug APK） | P3 | 否 | 同一 `:app` APK 含宽度断点/双栏源码；未安装、未实机。 |
 | Android 折叠屏 | 可构建（debug APK） | P3 | 否 | 同一 `:app` APK 含 `rememberSaveable` 状态保持源码；未安装、无折叠屏实机。 |
 | iPhone | 开发中 | P4 | 否 | `clients/apple/Apps/iOS` SwiftUI+AVPlayer 源码脚手架；**未编译、未签名、未上架**；Node/FFmpeg、后台音频与下载限制仍待验证。 |
@@ -54,7 +54,7 @@
 | HongGuo Sync（同步服务/协议） | 开发中 | P10 | 否 | JS 参考实现：协议/冲突/客户端引擎/单命名空间服务端，60 项测试通过，含 180 天双条件墓碑、快照重基、幂等、撤销；**未接入任何客户端界面，无 TLS/限流/多用户，原生端未消费完整夹具**，不宣称可用。 |
 | 智能手表 | 不开发 | — | 否 | 明确不在开发范围，不纳入路线图承诺。 |
 
-> 阶段说明（6.56 Wave 1）：升级到「可构建」的依据是同提交 CI 或本机真实构建记录与工件校验（Linux AppImage/deb、Web 构建、Docker 镜像、Android debug APK）；升级到「可安装」仅指 Linux Ubuntu CI 环境 deb 安装并出现主窗口。**这些工件仅作为 `v6.56-beta.2` 预发布候选提供，未在真实用户设备完成播放/下载/迁移/同步验收，均不构成正式支持**；iOS/tvOS/HarmonyOS 仍停留在源码与 22 项静态契约门禁，未编译。
+> 阶段说明（6.56 Wave 1）：升级到「可构建」的依据是同提交 CI 或本机真实构建记录与工件校验（Linux AppImage/deb、Web 构建、Docker 镜像、Android debug APK）；升级到「可安装」仅指 Linux Ubuntu CI 环境 deb 安装并出现主窗口。**这些工件仅作为 `v6.56-beta.2` 预发布候选提供，未在真实用户设备完成播放/下载/迁移/同步验收，均不构成正式支持**；iOS/tvOS/HarmonyOS 仍停留在源码与 22 项静态契约门禁，未编译。6.57 未生成新的非 Windows 工件，Android 源码增量（详情就绪门控、`:app` 7 项测试）仅随 `v6.57` 源码提供。
 
 ## 3. 验收明细表
 
@@ -62,8 +62,8 @@
 
 | 平台 | 已实现 | 可构建 | 可安装 | 启动检查 | 播放检查 | 下载检查 | 数据迁移 | 同步 | 真实设备验收 | 正式发布 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Windows 11 x64 | 通过 | 通过 | 通过 | 通过 | 部分（历史线路验证；6.56 无安装版逐集实播） | 通过 | 通过 | 未接入界面（6.56 有 JS 参考实现；官方进度另列） | 部分 | 是（v6.56） |
-| Windows 10 x64 | 通过（共用源码） | 通过（共用工件） | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未接入界面（官方进度能力共用源码，未单独实测） | 未单独登记 | 是（同一安装包 v6.56，既有支持范围） |
+| Windows 11 x64 | 通过 | 通过 | 通过 | 通过 | 部分（历史线路验证；6.56/6.57 无安装版逐集实播） | 通过 | 通过 | 未接入界面（6.56 有 JS 参考实现；官方进度另列） | 部分 | 是（v6.57） |
+| Windows 10 x64 | 通过（共用源码） | 通过（共用工件） | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未接入界面（官方进度能力共用源码，未单独实测） | 未单独登记 | 是（同一安装包 v6.57，既有支持范围） |
 | Linux · Ubuntu | 部分（Electron 共用桌面源码 + `build:linux`） | 通过（CI `52548201661` 产出 AppImage + deb x64） | 通过（CI 安装 `dist/*.deb` 到 `/usr/bin/hongguo`） | 部分（Xvfb 中主窗口「红果短剧」可见；非实机桌面） | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始（无 Ubuntu 实机） | 否 |
 | Linux · Debian | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | Linux · Fedora | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
@@ -71,7 +71,7 @@
 | Linux · 其他适配发行版 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | macOS · Intel | 部分（保留 Electron mac 配置与手动未签名打包工作流） | 未开始（本机未构建） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | macOS · Apple Silicon | 部分（同上） | 未开始（本机未构建） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
-| Android 手机 | 部分（Kotlin+Compose+Media3；MediaController 连接 PlaybackService；本机进度续播/后台采样；`:core:test` 21/21、`:app:testDebugUnitTest` 6/6） | 通过（2026-12-30 本机源码副本构建，`app-debug.apk` 经 aapt2 校验） | 未开始（未 adb install） | 未开始 | 未开始（无设备与真实上游，未验真实分集解码/后台媒体控制） | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
+| Android 手机 | 部分（Kotlin+Compose+Media3；MediaController 连接 PlaybackService；本机进度续播/后台采样；`:core:test` 21/21、`:app:testDebugUnitTest` 7/7） | 通过（2026-12-30 本机源码副本构建，`app-debug.apk` 经 aapt2 校验） | 未开始（未 adb install） | 未开始 | 未开始（无设备与真实上游，未验真实分集解码/后台媒体控制） | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | Android 平板 | 部分（同 `:app`，含宽度断点源码） | 通过（同 `:app` debug APK） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | Android 折叠屏 | 部分（同 `:app`，含状态保持源码） | 通过（同 `:app` debug APK） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | iPhone | 部分（SwiftUI+AVPlayer 源码脚手架） | 未开始（未编译、无构建） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |

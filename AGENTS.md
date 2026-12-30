@@ -10,7 +10,7 @@
 
 - 长期定位为多平台产品（HongGuo / 红果短剧），不再定位为单一 Windows 软件；桌面端保留 Electron 基础。智能手表明确不开发，不纳入路线图或支持矩阵。
 - 纳入路线图的平台：Windows 10/11；Linux（Ubuntu、Debian、Fedora、Arch Linux 等适配发行版）；macOS（Intel、Apple Silicon）；Android 手机/平板/折叠屏；iPhone/iPad；HarmonyOS（按系统版本与开发能力评估）；Android TV、Google TV、Apple TV、Amazon Fire TV；Android Automotive OS；Web 浏览器/PWA；Docker/NAS 私有部署。
-- 当前正式支持平台只有 Windows x64（Windows 10/11 共用安装包；6.56 为当前正式版，2026-12-30 发布、6.55→6.56 应用内更新验证通过；跨平台候选工件以预发布 `v6.56-beta.2` 提供，发布状态以回执为准）；v6.54 冻结候选失败未发布、标签不移动；源码已整合 S2.1/S2.2、平台规划与 S3 边界守卫。2026-12-29 Wave 1 已形成共享核心、服务契约/Electron 适配器（未接入 UI）、Sync JS 参考实现、无头服务端+Docker 镜像（CI 健康检查通过）、Web/PWA 构建（CI 真实 MP4 解码播放验收）、Linux AppImage/deb（CI 安装启动主窗口）、Android 3 个 debug APK（本机编译+21 JUnit+aapt2 校验）、Apple/HarmonyOS 源码与 22 项静态契约门禁、macOS 构建配置；**这些构建/自动化证据均不构成其他平台正式支持或真机可用**。矩阵状态以证据为准。`docs/platform-support-matrix.md` 是状态单一来源；严格按“未开始/开发中/可构建/可安装/基础功能通过/完整验收/正式支持”记录证据。共享工件/CI不是Win10实机安装、启动、播放、下载或迁移通过；缺证据项必须标“未单独验证”。
+- 当前正式支持平台只有 Windows x64（Windows 10/11 共用安装包；6.57 为当前正式版，2026-12-30 发布、6.56→6.57 应用内更新验证通过；跨平台候选工件仍以预发布 `v6.56-beta.2` 提供，发布状态以回执为准）；v6.54 冻结候选失败未发布、标签不移动；源码已整合 S2.1/S2.2、平台规划与 S3 边界守卫。2026-12-29 Wave 1 已形成共享核心、服务契约/Electron 适配器（未接入 UI）、Sync JS 参考实现、无头服务端+Docker 镜像（CI 健康检查通过）、Web/PWA 构建（CI 真实 MP4 解码播放验收）、Linux AppImage/deb（CI 安装启动主窗口）、Android 3 个 debug APK（本机编译+21 JUnit+aapt2 校验）、Apple/HarmonyOS 源码与 22 项静态契约门禁、macOS 构建配置；**这些构建/自动化证据均不构成其他平台正式支持或真机可用**。矩阵状态以证据为准。`docs/platform-support-matrix.md` 是状态单一来源；严格按“未开始/开发中/可构建/可安装/基础功能通过/完整验收/正式支持”记录证据。共享工件/CI不是Win10实机安装、启动、播放、下载或迁移通过；缺证据项必须标“未单独验证”。
 - 开发顺序以 `docs/platform-roadmap.md` 的 P0–P10 为准：P0 Windows 稳定与核心接口 → P1 Linux → P2 macOS → P3 Android 手机/平板/折叠屏 → P4 iOS/iPadOS → P5 电视 → P6 HarmonyOS → P7 Android Automotive → P8 Web/PWA → P9 Docker/NAS → P10 HongGuo Sync 与统一生态。Wave 1 按用户明确要求并行启动全部工作流，但各平台仍须按阶段门与证据升级，不得越级宣称或把源码脚手架写成可用客户端。
 - 统一产品体验：产品名称、品牌视觉、版本体系（统一产品 SemVer，如 7.0.0；平台构建号可不同）、账号体系边界、内容数据模型、收藏追剧规则、播放记录格式、设置语义、同步协议、错误码/日志、更新公告；UI 必须按设备适配（桌面工作台/移动/平板自适应/TV 10 英尺/车载安全/浏览器），不得把桌面 UI 原样搬走，也不得强行让所有平台使用同一 UI 框架。
 - 架构边界：共享核心承载内容/剧集模型、来源规则、播放与观看记录、收藏追剧、下载任务协议、设置、搜索、更新策略、账号与认证协议、多设备同步协议、错误码与日志；平台适配层负责文件系统、网络代理、媒体播放器、后台任务、通知、权限、投屏、窗口管理、更新安装、系统媒体控制。**Electron 的 Node.js API、IPC、preload、`window.electronAPI` 不是共享接口**，只能存在于 Electron 适配层（`src/platform/electron/` 或现有主进程/preload 边界）。详细设计与技术选型评估见 `docs/cross-platform-architecture.md`。
@@ -20,6 +20,13 @@
 - HongGuo Sync 已有 **JS 参考实现与单测**（`src/core/sync/{protocol,conflict,client-engine}.mjs`、`server/sync/index.mjs`、`server/sync/__tests__`、`conformance/sync/*.json`），但未接入任何客户端界面；服务端是单命名空间单用户原型，无 TLS/限流/多用户隔离，原生端尚未消费完整冲突夹具——**不等同已上线或正式支持**；官方账号进度不计Sync；规范只看架构第4节。墓碑至少180天**且**所有未撤销活跃设备确认越过才回收（不按最后在线时间静默移除；`activeWindowMs` 仅保留配置），过期游标先快照重基再推（快照中缺失且 baseVersion>0 的待推操作按墓碑丢弃）；显式reset新代际优先旧completed/sample。N/N-1明确当前与上一主版本，次版本只兼容加法。P3–P9先本地业务/Sync契约预留，P10后逐端启用，不循环依赖。媒体文件/本地路径/签名地址/官方Cookie不上传；令牌/设备身份安全存储失败时停Sync注册上传、提示会话降级，拒绝明文回退；令牌只存哈希、仅注册返回一次，`HONGGUO_SETUP_KEY` 配置后注册/撤销需恒定时间校验。
 - 平台选型先原型再定案：iOS不能复用Node/任意子进程，但可另评估FFmpeg库及许可/审核；TV首选候选Compose for TV而非新Leanback；AAOS按驻车视频类别/OEM/审核与UX限制，不笼统禁止或允许；HarmonyOS按系统版本比较ArkTS与RN/Flutter适配备选。
 - 维护要求：平台状态、能力、优先级或契约变化时，同提交更新8份相关平台/产品/状态文档中的受影响内容；Modern Cinema第12/13节S2.1/S2.2历史验收必须保留，第14节是现行S3规范；实际候选与发行结果另记，不冒充已发布。
+
+## 6.57 发行
+
+- 6.57（内部 `6.57.0`）已于 2026-12-30 正式发布，标签 `v6.57`，冻结源码 `79bd329e5587616f3812fb6fec45c586d5dec6fd`；安装器 `hongguo-downloader-6.57-win-x64-setup.exe`，157,221,388 字节，SHA-256 `17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1`；`latest.yml` 455 字节，`version: 6.57.0`。发行回执见 `docs/release-6.57.md`。
+- 内容：合并 `package.json` 重复的 `overrides` 键，恢复被静默丢弃的 `@electron/asar` 4.3.4、`cross-spawn` 8.0.0 与嵌套 minimatch 3.1.5 / 5.1.9 锁定，`minimatch` 11.0.25 限定作用域以保持 `npm sbom` 通过；重新生成锁文件（`npm audit` 全树 0 漏洞）；版本检查脚本新增 JSON 重复键检测与 `package.json`/`src/core/version.mjs`/Android `Models.kt` 版本一致性断言，移除服务端测试硬编码 `6.56.0`；Android 播放页等待分集详情就绪后再准备 MediaItem（修复 `vidIndex=0` 后台进度竞态，`:app` 6→7 项 JVM 测试）；纳入 6.56 之后的 Android 后台播放/续播源码。Windows 桌面端运行逻辑、数据格式与更新链路与 6.56 相同。
+- 同提交 CI：main Test `52755738873`、Platform artifacts `52755738718`、CodeQL `52755738732`、标签 Test `52756603070`、Windows 候选 `52756603196`、发布 `52758492645`、README 同步 `52758618078`（提交 `839f5c4`）、6.56→6.57 在线更新 `52758958497` 全部成功。
+- 门禁与后续：`previousRelease` 现为 6.56.0 与 SHA-256 `e0fd9119b1b3f23cc70696a40c93b96c42c3d1aa830f204d18f65095c753e1c6`；下一轮 bump 到 `6.58.0` 时必须改为 6.57.0 及上述 SHA-256。本机完整 `npm test` 仍受 safe-delete 策略影响 5 项环境性失败，以 CI 为准；Windows 10 独立实机、安装版逐集实播与声音输出、Android 真机等既有验收缺口未变化，仅 ByteVC2 分集仍不支持。
 
 ## 6.56 实施（Wave 1）
 
