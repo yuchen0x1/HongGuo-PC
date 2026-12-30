@@ -1,9 +1,78 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { availableRelease } = require('../src/native/app-update');
+
+// JSON.parse silently keeps the last duplicate key; an appended second "overrides"
+// block once dropped earlier security pins without any error. Reject duplicates anywhere.
+function assertNoDuplicateJsonKeys(text, label) {
+  let pos = 0;
+  const readString = () => {
+    if (text[pos] !== '"') throw new Error(`${label}: expected string at ${pos}`);
+    let end = pos + 1;
+    while (end < text.length) {
+      if (text[end] === '\\') end += 2;
+      else if (text[end] === '"') break;
+      else end++;
+    }
+    const raw = text.slice(pos, end + 1);
+    pos = end + 1;
+    return JSON.parse(raw);
+  };
+  const skipWhitespace = () => { while (pos < text.length && /\s/.test(text[pos])) pos++; };
+  const walk = () => {
+    skipWhitespace();
+    const ch = text[pos];
+    if (ch === '{') {
+      pos++;
+      const keys = new Set();
+      skipWhitespace();
+      if (text[pos] === '}') { pos++; return; }
+      for (;;) {
+        skipWhitespace();
+        const key = readString();
+        if (keys.has(key)) throw new Error(`${label}: duplicate JSON key "${key}"`);
+        keys.add(key);
+        skipWhitespace();
+        if (text[pos] !== ':') throw new Error(`${label}: expected ':' at ${pos}`);
+        pos++;
+        walk();
+        skipWhitespace();
+        if (text[pos] === ',') { pos++; continue; }
+        if (text[pos] === '}') { pos++; return; }
+        throw new Error(`${label}: expected ',' or '}' at ${pos}`);
+      }
+    } else if (ch === '[') {
+      pos++;
+      skipWhitespace();
+      if (text[pos] === ']') { pos++; return; }
+      for (;;) {
+        walk();
+        skipWhitespace();
+        if (text[pos] === ',') { pos++; continue; }
+        if (text[pos] === ']') { pos++; return; }
+        throw new Error(`${label}: expected ',' or ']' at ${pos}`);
+      }
+    } else if (ch === '"') {
+      readString();
+    } else {
+      while (pos < text.length && !/[\s,\]}]/.test(text[pos])) pos++;
+    }
+  };
+  walk();
+  skipWhitespace();
+  if (pos !== text.length) throw new Error(`${label}: trailing content at ${pos}`);
+}
+
+assert.throws(() => assertNoDuplicateJsonKeys('{"a":1,"a":2}', 'sample'), /duplicate JSON key "a"/);
+assert.throws(() => assertNoDuplicateJsonKeys('{"a":{"b":1,"b":2}}', 'sample'), /duplicate JSON key "b"/);
+assert.doesNotThrow(() => assertNoDuplicateJsonKeys('{"a":1,"b":[{"c":2}]}', 'sample'));
+const packageText = fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8');
+assertNoDuplicateJsonKeys(packageText, 'package.json');
 
 const ordered = ['1.7', '1.8', '1.9', '1.71', '1.74', '1.75', '1.75.1', '1.76', '1.99', '1.100', '2.0', '2.9', '3.0', '3.1', '3.2', '3.3', '3.4', '3.5', '3.6', '3.7', '3.8', '3.9', '4.0', '4.1', '4.2', '4.3', '4.4', '4.5', '4.6', '4.7', '4.8', '4.9', '5.0', '5.1', '5.2', '5.3', '5.4', '5.5', '6.0', '6.1', '6.2', '6.3', '6.4', '6.5', '6.6', '6.7', '6.8', '6.9', '6.10', '6.11', '6.12', '6.13', '6.14', '6.15', '6.16', '6.17', '6.18', '6.19', '6.20', '6.21', '6.22', '6.23', '6.24', '6.25', '6.26', '6.27', '6.28', '6.29', '6.30', '6.31', '6.32'];
 ordered.push('6.33', '6.34', '6.35', '6.36', '6.37', '6.38', '6.39', '6.40', '6.41', '6.42', '6.43', '6.44', '6.45', '6.46', '6.47', '6.48', '6.49', '6.50', '6.51', '6.52', '6.53');
-ordered.push('6.54', '6.55', '6.56');
+ordered.push('6.54', '6.55', '6.56', '6.57');
 let checks = 0;
 for (let current = 0; current < ordered.length; current++) {
   for (let next = 0; next < ordered.length; next++) {
@@ -24,7 +93,7 @@ for (const flags of [{ prerelease: true }, { draft: true }]) {
 }
 const pkg = require('../package.json');
 const lock = require('../package-lock.json');
-assert.equal(pkg.version, '6.56.0', 'Current source release target must be 6.56.0');
+assert.equal(pkg.version, '6.57.0', 'Current source release target must be 6.57.0');
 assert.equal(lock.version, pkg.version, 'Lockfile version must match the release');
 assert.equal(lock.packages[''].version, pkg.version, 'Lockfile root package must match the release');
 assert.match(pkg.version, /^\d+\.\d+\.0$/, 'Release versions use two public components and an internal zero patch');

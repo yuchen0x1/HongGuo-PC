@@ -131,6 +131,10 @@ internal fun playbackStartPositionMs(progress: PlaybackProgress?, durationSec: D
 internal fun isProgressForActiveMediaItem(activeMediaId: String?, seriesId: String, vid: String): Boolean =
     activeMediaId == "$seriesId:$vid"
 
+/** 分集详情（含 vidIndex 与时长）加载完成或已失败后，才准备播放，避免首帧媒体项写成第 0 集。 */
+internal fun shouldPreparePlayback(hasSource: Boolean, detailResolved: Boolean): Boolean =
+    hasSource && detailResolved
+
 internal fun playbackMediaMetadata(
     seriesId: String,
     seriesTitle: String,
@@ -269,15 +273,17 @@ fun PlayerScreen(
         }
     }
 
-    // 3) 播放地址就绪 -> 设置媒体项并开始播放（地址不写日志）
-    LaunchedEffect(seriesId, vid, playInfo, controller) {
+    // 3) 播放地址与分集详情就绪 -> 设置媒体项并开始播放（地址不写日志）
+    val detailResolved = detail != null || detailFailed
+    val episodeForVid = detail?.episodes?.firstOrNull { it.vid == vid }
+    LaunchedEffect(seriesId, vid, playInfo, episodeForVid?.vidIndex, detailResolved, controller) {
         val activeController = controller ?: return@LaunchedEffect
         val source = playInfo?.sources?.firstOrNull() ?: return@LaunchedEffect
-        val episode = detail?.episodes?.firstOrNull { it.vid == vid }
+        if (!shouldPreparePlayback(hasSource = true, detailResolved = detailResolved)) return@LaunchedEffect
         val savedProgress = libraryStore.progressFor(seriesId, vid)
         activeController.setMediaItem(
-            buildPlaybackMediaItem(seriesId, seriesTitle, episode, vid, source.url),
-            playbackStartPositionMs(savedProgress, episode?.durationSec),
+            buildPlaybackMediaItem(seriesId, seriesTitle, episodeForVid, vid, source.url),
+            playbackStartPositionMs(savedProgress, episodeForVid?.durationSec),
         )
         activeController.prepare()
         activeController.playWhenReady = true

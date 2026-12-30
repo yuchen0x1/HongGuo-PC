@@ -75,6 +75,13 @@ class PlaybackMediaItemTest {
     }
 
     @Test
+    fun playbackWaitsForSeriesDetailBeforePreparingMediaItem() {
+        assertEquals(false, shouldPreparePlayback(hasSource = true, detailResolved = false))
+        assertEquals(false, shouldPreparePlayback(hasSource = false, detailResolved = true))
+        assertEquals(true, shouldPreparePlayback(hasSource = true, detailResolved = true))
+    }
+
+    @Test
     fun serviceAcceptsOnlyMetadataIdentityMatchingMediaId() {
         assertEquals(true, isPlaybackIdentityValid("series-7:episode-12", PlaybackIdentity("series-7", "episode-12", 12)))
         assertEquals(false, isPlaybackIdentityValid("series-7:episode-11", PlaybackIdentity("series-7", "episode-12", 12)))

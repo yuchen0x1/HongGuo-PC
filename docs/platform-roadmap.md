@@ -1,6 +1,6 @@
 # HongGuo 多平台产品路线图
 
-更新日期：2026-12-28（北京时间）。
+更新日期：2026-12-30（北京时间）。
 当前正式版本为 **6.56**（`v6.56`，2026-12-30 发布，冻结源码 `a37c5186`，Windows x64；6.55→6.56 应用内更新验证通过）；`v6.54` 已冻结但候选失败、未发布，标签不移动。**Wave 1 跨平台真实工件以预发布 `v6.56-beta.2` 提供**（Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK），非正式支持；回执见 [release-6.56.md](release-6.56.md)。S2.1/S2.2 与平台规划/守卫随 6.55 发行，审计快照 `a865fd8`。
 配套文档：[跨平台架构](cross-platform-architecture.md) · [平台支持矩阵](platform-support-matrix.md) · [S3 现代影院升级计划](modern-cinema-upgrade-plan.md)。
 
@@ -31,18 +31,18 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 7. **统一产品体验。** 产品名称、品牌视觉、版本体系、用户账号体系、内容数据模型、收藏/追剧规则、播放记录格式、设置项语义、同步协议、更新公告体系在所有平台保持一致语义；UI 必须适应设备。
 8. **按顺序推进，允许前置研究但不提前宣称。** 以下 P0–P10 是开发优先级；可提前做技术调研，但正式承诺与资源投入按阶段门推进。
 
-## 3. 当前快照（2026-12-29）
+## 3. 当前快照（2026-12-30）
 
-> 下列 P1–P10 分节中的「6.56 Wave 1 状态」段落写于 2026-12-28 源码脚手架阶段；**2026-12-29 的真实构建与验收升级以本节和上表为准**（Test `52544423984`、Platform artifacts `52544424020`、Android 本机 `scripts/check-android-build.cjs`）：Linux Ubuntu 达「可安装（仅 CI）」；Web/PWA、Docker、Android 系与 AAOS 占位包达「可构建」；macOS/iOS/tvOS/HarmonyOS 仍「开发中」且未编译。所有非 Windows 平台均未发布、未真机验收。
+> 下列 P1–P10 分节中的「6.56 Wave 1 状态」段落原写于 2026-12-28 源码脚手架阶段；**2026-12-29/30 的真实构建与验收增量以本节和平台矩阵为准**（main Test `52548201570`、Platform artifacts `52548201661`、Android 本机 `scripts/check-android-build.cjs`）：Linux Ubuntu 达「可安装（仅 CI）」；Web/PWA、Docker、Android 系与 AAOS 占位包达「可构建」。2026-12-30 Android 源码又完成 MediaController/PlaybackService 与本机进度接线，core 21/21 + app 6/6 JVM 测试通过，但没有设备/真实媒体验收，当前源码改动未发布。v6.56 已于 2026-12-30 正式发布；已发行的非 Windows 平台工件仍是 `v6.56-beta.2` 候选，不构成正式支持。
 
 | 项目 | 事实 |
 | --- | --- |
-| 正式版本 | 6.55（内部 `6.55.0`，2026-12-28 发布，标签 `v6.55`，冻结源码 `c9872b04`） |
+| 正式版本 | 6.56（内部 `6.56.0`，2026-12-30 发布，标签 `v6.56`，冻结源码 `a37c5186`） |
 | 当前正式版 / 预发布 | 6.56（`v6.56`，Windows x64 已发布)；跨平台候选包见预发布 `v6.56-beta.2`（见 [release-6.56.md](release-6.56.md)） |
 | 已发行变更 | 6.55 承接 `a865fd8` 的 S2.1/S2.2 设计系统、独立详情、首页/发现接入与海报 URL 校验，新增路线图/矩阵/架构/Sync v0 与 S3 边界守卫，修复路由检查 CRLF 问题。`v6.54` 冻结后因 Windows 候选失败未发行，标签保留 |
 | 正式平台 | 仅 Windows x64（Windows 10/11 共用 NSIS 安装包；EXE 未签名）；共享资产不等于 Win10 独立功能实测 |
-| 当前安装资产 | `hongguo-downloader-6.55-win-x64-setup.exe`（157,217,080 字节，SHA-256 `a59221d7…fb44`）+ `latest.yml`；历史资产保留 |
-| 其他平台 | 以 [platform-support-matrix.md](platform-support-matrix.md) 为单一证据来源：Ubuntu 为**可安装（仅 CI）**；Web/PWA、Docker、Android 手机/平板/折叠屏、Android TV/Google TV/Fire TV、AAOS 为**可构建**（Web 真实 MP4 验收、Docker 健康检查、Android debug APK + 21 JUnit）；macOS、iOS/iPadOS、tvOS、HarmonyOS NEXT、NAS、Sync 为**开发中**；Debian/Fedora/Arch 与其他 Linux、HarmonyOS Android 兼容版本未开始。**所有非 Windows 平台仅有 `v6.56-beta.2` 预发布候选包、未真机验收、不构成正式支持** |
+| 当前安装资产 | `hongguo-downloader-6.56-win-x64-setup.exe`（157,217,203 字节，SHA-256 `e0fd9119…e1c6`）+ `latest.yml`；6.55 与历史资产保留 |
+| 其他平台 | 以 [platform-support-matrix.md](platform-support-matrix.md) 为单一证据来源：Ubuntu 为**可安装（仅 CI）**；Web/PWA、Docker、Android 手机/平板/折叠屏、Android TV/Google TV/Fire TV、AAOS 为**可构建**（Web 真实 MP4 验收、Docker 健康检查、Android debug APK + core 21/app 6 JUnit；手机播放页已接后台 MediaSession/进度，但未实机）；macOS、iOS/iPadOS、tvOS、HarmonyOS NEXT、NAS、Sync 为**开发中**；Debian/Fedora/Arch 与其他 Linux、HarmonyOS Android 兼容版本未开始。**已发行的非 Windows 平台工件仅有 `v6.56-beta.2` 预发布候选包；本次 Android 源码增量未发布，未真机验收、不构成正式支持** |
 | 历史背景 | macOS 曾有正式历史发行，6.2 起退出正式发行；残留构建配置/分支不代表现行支持，6.0/6.1 的待补资产不能当已发布 |
 | 现有可复用能力 | Electron + React、内容模块、下载队列、播放/缓存/转码、账号会话、本机剧库、诊断脱敏、RED CINEMA/Modern Cinema 语义令牌、S2 `src/ui` 与 11 个纯组件模型；6.56 已新增 `src/core`（纯 ESM 共享核心）、`src/services` + `src/platform/{contracts,electron}`（31 方法/12 事件服务契约与 Electron 适配，**尚未接入界面**）、`server/`、`web/`、`clients/` 脚手架与 `conformance/sync` 夹具 |
 | 当前同步能力 | 官方红果账号的播放进度读取/上传（6.47 起，独立来源能力）+ 6.56 HongGuo Sync JS 参考实现（60 项测试通过，未接入任何客户端界面、单命名空间单用户原型、无 TLS/限流/多用户，不宣称可用） |
@@ -129,7 +129,7 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P3：Android 手机、平板、折叠屏
 
-**6.56 Wave 1 状态：开发中（源码脚手架）**——`clients/android` 新增 Gradle Kotlin DSL 多模块工程：`:core`（纯 Kotlin 模型/规则，21 项 JUnit 未运行）、`:app`（Compose + Media3 + `MediaSessionService` 骨架、宽度断点 NavigationRail/Bar、状态保持）；**未编译、无 APK、未实机**；播放器尚未接入后台播放服务，下载/SAF 未实现，未消费 Sync 夹具。
+**2026-12-28 Wave 1 初始记录：开发中（源码脚手架）**——当时 `:core` 21 项 JUnit 未运行、播放器尚未接入后台服务。此后状态已按矩阵更新：2026-12-30 `:core` 21/21、`:app` 6/6 JVM 测试通过，`:app` 已用 MediaController 连接 PlaybackService，服务后台采样本机进度，完成集续播与 mediaId 身份门控；三个模块 APK 经 aapt2 校验。仍**未安装/未实机、无真实 HTTPS 服务与真实分集播放验收、无 release 签名**；下载/SAF 未实现，未消费 Sync 夹具。
 
 **目标**：原生 Android 客户端，触屏优先，支持离线使用与后台任务，并接入统一协议。
 
@@ -165,7 +165,7 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P5：电视平台（Android TV、Google TV、Fire TV、Apple TV）
 
-**6.56 Wave 1 状态：开发中（源码脚手架）**——Android `:tv` Compose for TV 焦点首页/焦点请求源码与 Apple `Apps/tvOS` SwiftUI 焦点首页源码；**未编译、未实机、未上架**；TV 端未消费 Sync 夹具，焦点回退有已知改进点。
+**2026-12-28 Wave 1 初始记录：开发中（源码脚手架）**——此后 Android `:tv` 已产出经 aapt2 核验的 debug APK（LEANBACK_LAUNCHER），但未在 TV 模拟器/实机运行；Apple `Apps/tvOS` 仍为 SwiftUI 源码、未编译/未上架。TV 端未消费 Sync 夹具，焦点回退有已知改进点；整体仍非正式支持。
 
 **目标**：独立的 10 英尺电视体验，不是手机 UI 放大；按“电视端独立首页”组织内容与账号。
 
@@ -198,7 +198,7 @@ HongGuo（产品名「红果短剧」）是长期多平台产品，不再定位�
 
 ### P7：Android Automotive 车载版
 
-**6.56 Wave 1 状态：开发中（仅驻车安全门骨架）**——`:automotive` 源码仅含 `DrivingState{PARKED,MOVING,UNKNOWN}`、`parkingAllowed = PARKED && !uxRestricted`、`shouldPausePlayback` 与安全提示占位；**无播放器、无视频类别声明、未编译**；类别/OEM/UX 政策审核未通过前不发布。
+**2026-12-28 Wave 1 初始记录：开发中（仅驻车安全门骨架）**——`:automotive` 源码含 `DrivingState{PARKED,MOVING,UNKNOWN}`、`parkingAllowed = PARKED && !uxRestricted`、`shouldPausePlayback` 与安全提示占位，后续已产出经 aapt2 核验的占位 debug APK；仍**无播放器、无视频类别声明、未在 AAOS 模拟器/实机验证**，类别/OEM/UX 政策审核未通过前不发布。
 
 **目标**：按 Android Automotive OS 规范与平台实际允许的应用类别开发，驾驶安全优先。
 

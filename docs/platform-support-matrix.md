@@ -28,14 +28,14 @@
 | --- | --- | --- | --- | --- |
 | Windows 11 x64 | 正式支持 | P0 | 是（v6.56） | 当前正式支持范围；与 Windows 10 共用 win-x64 NSIS 安装包。6.56 桌面运行时逻辑不变，仅版本与仓库跨平台基础；6.55→6.56 应用内更新已验证。 |
 | Windows 10 x64 | 正式支持 | P0 | 是（同一安装包 v6.56） | 与 Windows 11 共用安装包，属官方支持范围；但**缺独立 Windows 10 实机验收登记**，属于既有证据缺口；不得把 Windows Server CI 当 Win10 实机。 |
-| Linux · Ubuntu | 可安装（仅 Ubuntu x64 CI 环境） | P1 | 否 | CI `52544424020` 已构建 AppImage + deb x64（不含 FFmpeg），deb 安装后 `/usr/bin/hongguo` 启动并显示「红果短剧」主窗口；未上传为 Release，播放/下载/迁移/Wayland/密钥环/实机未验证。 |
+| Linux · Ubuntu | 可安装（仅 Ubuntu x64 CI 环境） | P1 | 否 | CI `52548201661` 已构建 AppImage + deb x64（不含 FFmpeg），deb 安装后 `/usr/bin/hongguo` 启动并显示「红果短剧」主窗口；以 `v6.56-beta.2` 预发布候选提供，播放/下载/迁移/Wayland/密钥环/实机未验证。 |
 | Linux · Debian | 未开始 | P1 | 否 | 在 Ubuntu 路径稳定后验证稳定版依赖与库版本跨度；本轮无独立目标/验证。 |
 | Linux · Fedora | 未开始 | P1 | 否 | 需验证 Wayland、SELinux、媒体与托盘。 |
 | Linux · Arch Linux | 未开始 | P1 | 否 | 滚动发行兼容性与分发方式（如 AUR）待评估。 |
 | Linux · 其他适配发行版 | 未开始 | P1 | 否 | 逐个登记，不做“所有 Linux”笼统承诺。 |
 | macOS · Intel | 开发中 | P2 | 否 | 1.1.9–6.1 曾发布；6.2 起退出正式发行。保留 mac 配置并新增手动未签名打包 CI 开关；本机未构建、未签名/公证/实机。 |
 | macOS · Apple Silicon | 开发中 | P2 | 否 | 同上；需 Developer ID 签名、公证、双架构 FFmpeg 与实机回归。配置不等于支持。 |
-| Android 手机 | 可构建（debug APK） | P3 | 否 | `clients/android` `:app:assembleDebug` 产出 `app-debug.apk`（13,560,862 字节，aapt2 校验通过），`:core:test` 21 项 JUnit 通过；**未 adb 安装、未真机/模拟器运行、无 release 签名**。 |
+| Android 手机 | 可构建（debug APK） | P3 | 否 | 2026-12-30 本机 `:app:assembleDebug` 产出 `app-debug.apk`（13,578,122 字节，SHA-256 `B7F0E441…ED34FD3`，aapt2 校验通过）；`:core:test` 21/21、`:app:testDebugUnitTest` 6/6 通过；MediaController 已接 PlaybackService，但**未 adb 安装、未真机/模拟器运行、无真实上游播放、无 release 签名**。 |
 | Android 平板 | 可构建（debug APK） | P3 | 否 | 同一 `:app` APK 含宽度断点/双栏源码；未安装、未实机。 |
 | Android 折叠屏 | 可构建（debug APK） | P3 | 否 | 同一 `:app` APK 含 `rememberSaveable` 状态保持源码；未安装、无折叠屏实机。 |
 | iPhone | 开发中 | P4 | 否 | `clients/apple/Apps/iOS` SwiftUI+AVPlayer 源码脚手架；**未编译、未签名、未上架**；Node/FFmpeg、后台音频与下载限制仍待验证。 |
@@ -47,9 +47,9 @@
 | Apple TV（tvOS） | 开发中 | P5 | 否 | `clients/apple/Apps/tvOS` SwiftUI 焦点首页源码脚手架；**未编译、未上架**。 |
 | Amazon Fire TV | 可构建（debug APK） | P5 | 否 | 共享 `:tv` APK；Amazon 渠道/遥控器差异未验证。 |
 | Android Automotive OS | 可构建（占位 debug APK） | P7 | 否 | `clients/android` `:automotive:assembleDebug` 产出 `automotive-debug.apk`（22,414,811 字节，MainActivity `exported=false`、无应用权限），**仅驻车安全门骨架、无视频播放器、无视频类别**，未安装/未验；类别/OEM/UX 政策审核未通过前不发布。 |
-| Web 浏览器 | 可构建 | P8 | 否 | `web/` React+Vite：70 单测 + 49 项构建/静态检查；CI `52544424020` 在无头 Chromium 用 ffmpeg 真实 MP4 验证解码、播放推进与进度落盘；未覆盖完整浏览矩阵、多浏览器/真机验收，无本地下载、未接 Sync。 |
+| Web 浏览器 | 可构建 | P8 | 否 | `web/` React+Vite：70 单测 + 49 项构建/静态检查；CI `52548201661` 在无头 Chromium 用 ffmpeg 真实 MP4 验证解码、播放推进与进度落盘；未覆盖完整浏览矩阵、多浏览器/真机验收，无本地下载、未接 Sync。 |
 | PWA | 可构建 | P8 | 否 | manifest/service worker/图标随 Web 构建产出并静态检查；未在真机/浏览器安装与离线验证。 |
-| Docker | 可构建 | P9 | 否 | CI `52544424020` 已构建 `hongguo-server:ci` 镜像并启动容器，`/api/health` 通过；服务端 28 项测试通过；无服务端下载/转码、无内置 TLS/限流/多用户，NAS 套件未验证。 |
+| Docker | 可构建 | P9 | 否 | CI `52548201661` 已构建 `hongguo-server:ci` 镜像并启动容器，`/api/health` 通过；服务端 28 项测试通过；无服务端下载/转码、无内置 TLS/限流/多用户，NAS 套件未验证。 |
 | NAS 私有部署 | 开发中 | P9 | 否 | 仅 Compose 模板与部署文档；无 NAS 实机/套件；当前桌面“下载到 NAS”仍是挂载目录导出，不是本产品。 |
 | HongGuo Sync（同步服务/协议） | 开发中 | P10 | 否 | JS 参考实现：协议/冲突/客户端引擎/单命名空间服务端，60 项测试通过，含 180 天双条件墓碑、快照重基、幂等、撤销；**未接入任何客户端界面，无 TLS/限流/多用户，原生端未消费完整夹具**，不宣称可用。 |
 | 智能手表 | 不开发 | — | 否 | 明确不在开发范围，不纳入路线图承诺。 |
@@ -64,14 +64,14 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Windows 11 x64 | 通过 | 通过 | 通过 | 通过 | 部分（历史线路验证；6.56 无安装版逐集实播） | 通过 | 通过 | 未接入界面（6.56 有 JS 参考实现；官方进度另列） | 部分 | 是（v6.56） |
 | Windows 10 x64 | 通过（共用源码） | 通过（共用工件） | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未接入界面（官方进度能力共用源码，未单独实测） | 未单独登记 | 是（同一安装包 v6.56，既有支持范围） |
-| Linux · Ubuntu | 部分（Electron 共用桌面源码 + `build:linux`） | 通过（CI `52544424020` 产出 AppImage + deb x64） | 通过（CI 安装 `dist/*.deb` 到 `/usr/bin/hongguo`） | 部分（Xvfb 中主窗口「红果短剧」可见；非实机桌面） | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始（无 Ubuntu 实机） | 否 |
+| Linux · Ubuntu | 部分（Electron 共用桌面源码 + `build:linux`） | 通过（CI `52548201661` 产出 AppImage + deb x64） | 通过（CI 安装 `dist/*.deb` 到 `/usr/bin/hongguo`） | 部分（Xvfb 中主窗口「红果短剧」可见；非实机桌面） | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始（无 Ubuntu 实机） | 否 |
 | Linux · Debian | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | Linux · Fedora | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | Linux · Arch Linux | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | Linux · 其他适配发行版 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | macOS · Intel | 部分（保留 Electron mac 配置与手动未签名打包工作流） | 未开始（本机未构建） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | macOS · Apple Silicon | 部分（同上） | 未开始（本机未构建） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
-| Android 手机 | 部分（Kotlin+Compose+Media3 实现；`:core:test` 21/21） | 通过（本机 `:app:assembleDebug` 产出 `app-debug.apk`，aapt2 校验） | 未开始（未 adb install） | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
+| Android 手机 | 部分（Kotlin+Compose+Media3；MediaController 连接 PlaybackService；本机进度续播/后台采样；`:core:test` 21/21、`:app:testDebugUnitTest` 6/6） | 通过（2026-12-30 本机源码副本构建，`app-debug.apk` 经 aapt2 校验） | 未开始（未 adb install） | 未开始 | 未开始（无设备与真实上游，未验真实分集解码/后台媒体控制） | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | Android 平板 | 部分（同 `:app`，含宽度断点源码） | 通过（同 `:app` debug APK） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | Android 折叠屏 | 部分（同 `:app`，含状态保持源码） | 通过（同 `:app` debug APK） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
 | iPhone | 部分（SwiftUI+AVPlayer 源码脚手架） | 未开始（未编译、无构建） | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始 | 否 |
@@ -83,13 +83,13 @@
 | Apple TV（tvOS） | 部分（tvOS SwiftUI 源码脚手架） | 未开始（未编译、无构建） | 未开始 | 未开始 | 未开始 | 不适用 | 未开始 | 未接入界面 | 未开始 | 否 |
 | Amazon Fire TV | 部分（共享 `:tv` 源码） | 通过（同 `:tv` debug APK） | 未开始 | 未开始 | 未开始 | 不适用 | 未开始 | 未接入界面 | 未开始 | 否 |
 | Android Automotive OS | 部分（仅驻车安全门骨架，无播放器） | 通过（`:automotive:assembleDebug` 占位 debug APK，aapt2 校验） | 未开始 | 未开始 | 未开始（无播放器） | 不适用 | 未开始 | 未接入界面 | 未开始 | 否 |
-| Web 浏览器 | 部分（React 8 视图/本地存储/构建通过） | 通过（本机与 CI `52544424020` 均构建 `dist-web`） | 不适用（浏览器访问，未发布在线地址） | 部分（CI 无头 Chromium 加载播放页并渲染标题） | 部分（CI ffmpeg 真实 MP4 解码、播放推进、进度落盘；非真实内容/多浏览器矩阵） | 不适用（不提供本地下载） | 未开始 | 未接入界面（客户端引擎存在，Web 未接） | 未开始 | 否 |
+| Web 浏览器 | 部分（React 8 视图/本地存储/构建通过） | 通过（本机与 CI `52548201661` 均构建 `dist-web`） | 不适用（浏览器访问，未发布在线地址） | 部分（CI 无头 Chromium 加载播放页并渲染标题） | 部分（CI ffmpeg 真实 MP4 解码、播放推进、进度落盘；非真实内容/多浏览器矩阵） | 不适用（不提供本地下载） | 未开始 | 未接入界面（客户端引擎存在，Web 未接） | 未开始 | 否 |
 | PWA | 部分（manifest/SW/图标，静态检查通过） | 通过（随 Web 构建产出） | 未开始（未真机安装） | 未开始 | 未开始 | 不适用 | 未开始 | 未接入界面 | 未开始 | 否 |
-| Docker | 部分（无头服务 28 项测试通过；镜像定义已写） | 通过（CI `52544424020` 构建 `hongguo-server:ci`） | 不适用（容器运行，未发布镜像仓库） | 部分（CI 容器内 `/api/health` 通过） | 不适用（无头服务） | 未开始（未实现） | 未开始 | 部分（单命名空间原型 + 17 项 e2e，无多用户/TLS/限流） | 未开始 | 否 |
+| Docker | 部分（无头服务 28 项测试通过；镜像定义已写） | 通过（CI `52548201661` 构建 `hongguo-server:ci`） | 不适用（容器运行，未发布镜像仓库） | 部分（CI 容器内 `/api/health` 通过） | 不适用（无头服务） | 未开始（未实现） | 未开始 | 部分（单命名空间原型 + 17 项 e2e，无多用户/TLS/限流） | 未开始 | 否 |
 | NAS 私有部署 | 部分（Compose 模板与部署文档） | 未开始 | 未开始 | 未开始（无 NAS 实机） | 不适用（服务端） | 未开始 | 未开始 | 未接入（依赖容器部署） | 未开始 | 否 |
 | HongGuo Sync | 部分（JS 参考实现与测试，60 项通过） | 不适用（随源码分发，无独立工件） | 不适用 | 部分（单测与本地 HTTP e2e，非部署实例） | 不适用 | 不适用 | 部分（快照重基/409/墓碑/幂等自动化验证，无真实客户端迁移） | 部分（参考实现自测通过，未接入客户端、无 TLS/限流/多用户） | 未开始 | 否 |
 
-> 阶段说明（6.56 Wave 1）：`通过` 仅对应已登记的构建/安装/自动化验收证据（CI 工件、aapt2 校验、无头 Chromium 真实 MP4 解码、容器健康检查）；所有 `部分` 与 `未开始` 均不代表目标平台功能验收通过。Android 三个 APK 为 debug 签名、只在本机编译并校验，**未 adb 安装、未真机运行、未做真实上游内容播放验收**；Linux 仅 Ubuntu CI 安装启动，AppImage 未实跑。TV 的“下载检查”标为不适用仅表示 TV 端需求以播放、选集、账号与同步为主（见路线图 P5），并非否定服务端下载能力；若后续为 TV 增加下载，须更新本表。Docker/NAS 的播放检查指服务端不承担界面播放，播放由连接的 Web/原生客户端完成；其媒体处理能力需另设检查项，不得据此写成“已验收”。
+> 阶段说明（6.56 Wave 1）：`通过` 仅对应已登记的构建/安装/自动化验收证据（CI 工件、aapt2 校验、无头 Chromium 真实 MP4 解码、容器健康检查）；所有 `部分` 与 `未开始` 均不代表目标平台功能验收通过。Android 当前源码已接通播放页与后台 MediaSession，并有进度规则/身份门控测试；三个 APK 仍是 debug 签名、只在本机编译并校验，**未 adb 安装、未真机运行、未做真实上游内容播放验收**，本次源码变更未发布到 `v6.56-beta.2`；Linux 仅 Ubuntu CI 安装启动，AppImage 未实跑。TV 的“下载检查”标为不适用仅表示 TV 端需求以播放、选集、账号与同步为主（见路线图 P5），并非否定服务端下载能力；若后续为 TV 增加下载，须更新本表。Docker/NAS 的播放检查指服务端不承担界面播放，播放由连接的 Web/原生客户端完成；其媒体处理能力需另设检查项，不得据此写成“已验收”。
 
 ## 4. 当前证据与边界（按平台组）
 
@@ -108,7 +108,7 @@
 ### macOS
 
 - macOS 曾有正式历史发行（arm64 / x64），历史回执见 [平台发行记录](release-platforms.md)；6.0/6.1 的待补/未构建资产不当作已发布，自 6.2 起不再维护或发行。
-- 6.56 保留 `build:mac`/`mac` 构建配置，新增手动触发的未签名打包工作流（`platform-artifacts` 的 `macos-desktop`，仅 `workflow_dispatch` 且 `build_macos=true` 使用 macOS runner 并需联网构建 FFmpeg）；常规 push/PR 的 13 项静态配置检查在 Ubuntu 运行（CI `52544424020` 通过），避免 macOS 公共队列排队取消。本机未构建、未签名/公证、未在目标架构实机回归，不得据配置推断“可构建”。
+- 6.56 保留 `build:mac`/`mac` 构建配置，新增手动触发的未签名打包工作流（`platform-artifacts` 的 `macos-desktop`，仅 `workflow_dispatch` 且 `build_macos=true` 使用 macOS runner 并需联网构建 FFmpeg）；常规 push/PR 的 13 项静态配置检查在 Ubuntu 运行（CI `52548201661` 通过），避免 macOS 公共队列排队取消。本机未构建、未签名/公证、未在目标架构实机回归，不得据配置推断“可构建”。
 
 ### Linux
 
@@ -117,16 +117,16 @@
 
 ### Android / iOS / TV / HarmonyOS / 车载
 
-- **Android 系（本机真实编译核验）**：`.local/toolchains/` 内安装 JDK 21.0.13.1+2、Gradle 8.9、Android SDK 35 / build-tools 35.0.0（均为忽略目录，不入库），`scripts/check-android-build.cjs` 可复现执行。`:core:test` **21/21 JUnit 通过**；`:app:assembleDebug`、`:tv:assembleDebug`、`:automotive:assembleDebug` 产出 `app-debug.apk`（13,560,862 B，`com.hongguo.android`，LAUNCHER + PlaybackService）、`tv-debug.apk`（10,947,575 B，`com.hongguo.tv`，LEANBACK_LAUNCHER）、`automotive-debug.apk`（22,414,811 B，`com.hongguo.automotive`，MainActivity `exported=false`、无应用权限、无播放器），全部经 `aapt2 dump badging/xmltree` 核验，APK 保留在 `.local/analysis/android-build/apks/`。
+- **Android 系（本机真实编译核验）**：`.local/toolchains/` 内 JDK 21.0.13.1+2、Gradle 8.9、Android SDK 35 / build-tools 35.0.0；2026-12-30 `scripts/check-android-build.cjs` 将源码复制到普通文件验证目录、关闭 Gradle build cache 后成功执行。`:core:test` **21/21**、`:app:testDebugUnitTest` **6/6**；三 APK 经 `aapt2 dump badging/xmltree` 核验：`app-debug.apk`（13,578,122 B，`com.hongguo.android`，LAUNCHER + PlaybackService）、`tv-debug.apk`（10,947,575 B，`com.hongguo.tv`，LEANBACK_LAUNCHER）、`automotive-debug.apk`（22,414,811 B，`com.hongguo.automotive`，MainActivity `exported=false`、无应用权限、无播放器）。播放器已接入后台 MediaSession 与本机进度读写；**未 adb 安装、未真机/模拟器运行、未验真实上游分集播放/通知/耳机/蓝牙控制、无 release 签名**。APK 保留在 `.local/analysis/android-build/apks/`，本次源码改动未发布。
   - **未做**：`adb install`、真机/模拟器运行、真实上游内容播放验收、release 签名与商店上架、跨语言 conformance 夹具在 Kotlin 端执行、`AutomotivePolicy` JVM 单测；TV Banner 仍为 vector 占位。阶段仅到「可构建（debug APK）」。
 - **Apple / HarmonyOS（源码 + 静态契约门禁）**：`clients/apple`（Swift Package `HongGuoCore` + iOS/tvOS SwiftUI，34 个 XCTest）、`clients/harmony`（ArkTS/ArkUI Stage 模型）、`clients/README.md`；`scripts/check-native-apple-harmony.cjs` 由 12 增至 22 项，动态比对 `src/core` 与 `conformance/sync`，修复 locale 大小写、UTF-16 排序、下载/观看模型、19 个错误码等 7 处跨语言不一致。**本机无 Xcode/Swift/DevEco，未编译、XCTest 未运行、未安装、未真机、未上架**，原生端未消费 conformance 夹具；阶段仍为「开发中」。
 - `docs/android-guest-playback-assessment.md` 仅研究社区实现与播放差异，不构成实现或支持。HarmonyOS Android 兼容版本仍未开始。
 
 ### Web / PWA / Docker / NAS
 
-- 6.56 新增 `web/` React+Vite 原型（8 个视图、本地资料库/进度/设置、响应式布局、hash 路由、PWA manifest/service worker/图标；70 项单测 + 49 项构建/PWA/静态检查）。`scripts/check-web-acceptance.mjs` 用 ffmpeg 生成真实 H.264/AAC MP4，经无头服务端与同构建 `dist-web` 在 CI `52544424020` 的无头 Chromium 中验证：320x180、2.00s 视频真实解码、`video.play()` 推进至 0.56s、localStorage 进度落盘、标题渲染。未在真实浏览器矩阵/手机人工验收，未使用真实上游内容，Web 未接 Sync、无本地下载、HLS 仅限浏览器原生支持。
+- 6.56 新增 `web/` React+Vite 原型（8 个视图、本地资料库/进度/设置、响应式布局、hash 路由、PWA manifest/service worker/图标；70 项单测 + 49 项构建/PWA/静态检查）。`scripts/check-web-acceptance.mjs` 用 ffmpeg 生成真实 H.264/AAC MP4，经无头服务端与同构建 `dist-web` 在 CI `52548201661` 的无头 Chromium 中验证：320x180、2.00s 视频真实解码、`video.play()` 推进至 0.56s、localStorage 进度落盘、标题渲染。未在真实浏览器矩阵/手机人工验收，未使用真实上游内容，Web 未接 Sync、无本地下载、HLS 仅限浏览器原生支持。
 - 6.56 新增 `server/` 无头服务端（Node 22 HTTP：`/api/health`、内容/播放 API 包装、静态托管与安全头、`/api/sync*` 挂载；28 项测试与 17 项同步 e2e 通过；本机真实 HTTP 冒烟健康检查/静态/同步鉴权/路径穿越防护）。上游搜索在本机返回 HTTP 444，真实内容与媒体未验证；服务端仅单命名空间单用户参考实现，无内置 TLS/限流/多用户，无服务端下载/转码。
-- 新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 与 [docker-nas-deployment.md](docker-nas-deployment.md)。本机无 Docker，但 CI `52544424020` 的 `web-and-docker` 已构建 `hongguo-server:ci` 镜像并启动容器，`/api/health` 返回 `ok:true`、`status:"ok"`（第 2 次探测）；镜像仅作为 CI 产物，未推送镜像仓库、未部署 NAS。Dockerfile 因 Windows 生成的 lock 缺少 Linux 可选依赖而改用 `npm install --no-package-lock`，不影响主仓库锁文件门禁。
+- 新增 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 与 [docker-nas-deployment.md](docker-nas-deployment.md)。本机无 Docker，但 CI `52548201661` 的 `web-and-docker` 已构建 `hongguo-server:ci` 镜像并启动容器，`/api/health` 返回 `ok:true`、`status:"ok"`（第 2 次探测）；镜像仅作为 CI 产物，未推送镜像仓库、未部署 NAS。Dockerfile 因 Windows 生成的 lock 缺少 Linux 可选依赖而改用 `npm install --no-package-lock`，不影响主仓库锁文件门禁。
 - 桌面版“下载到 NAS”仍是挂载目录导出功能（见 [nas-download.md](nas-download.md)），不是 NAS 私有部署，也不计入 P9 进度。
 
 ### HongGuo Sync

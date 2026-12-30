@@ -1,6 +1,6 @@
 {
   "name": "hongguo-downloader",
-  "version": "6.56.0",
+  "version": "6.57.0",
   "description": "红果短剧播放与下载",
   "main": "src/native/app-entry.cjs",
   "license": "GPL-3.0",
@@ -46,12 +46,13 @@
   },
   "overrides": {
     "source-map-js": "1.2.2",
-    "tar": "8.1.0",
+    "tar": "8.2.2",
     "cross-spawn": "8.0.0",
     "@electron/asar": "4.3.4",
     "semver": "7.8.6",
+    "minimatch": "11.0.25",
     "app-builder-lib": {
-      "minimatch": "11.0.19",
+      "minimatch": "11.0.25",
       "ejs": {
         "jake": {
           "filelist": {
@@ -61,7 +62,7 @@
       }
     },
     "@electron/universal": {
-      "minimatch": "11.0.19",
+      "minimatch": "11.0.25",
       "dir-compare": {
         "minimatch": "3.1.5"
       }
@@ -85,7 +86,7 @@
       "!**/*.map"
     ],
     "asar": true,
-    "artifactName": "hongguo-downloader-6.56-${os}-${arch}.${ext}",
+    "artifactName": "hongguo-downloader-6.57-${os}-${arch}.${ext}",
     "win": {
       "target": [
         {
@@ -130,7 +131,7 @@
       ]
     },
     "portable": {
-      "artifactName": "${productName}-6.56-便携版.${ext}"
+      "artifactName": "${productName}-6.57-便携版.${ext}"
     },
     "nsis": {
       "include": "build/account-uninstall.nsh",
@@ -139,7 +140,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "红果短剧下载器",
-      "artifactName": "hongguo-downloader-6.56-win-x64-setup.${ext}"
+      "artifactName": "hongguo-downloader-6.57-win-x64-setup.${ext}"
     },
     "mac": {
       "target": [
@@ -223,7 +224,7 @@
       "category": "AudioVideo",
       "icon": "build/icon.png",
       "executableName": "hongguo",
-      "artifactName": "hongguo-downloader-6.56-linux-${arch}.${ext}",
+      "artifactName": "hongguo-downloader-6.57-linux-${arch}.${ext}",
       "maintainer": "HongGuo <yuchen0x1@users.noreply.github.com>",
       "desktop": {
         "entry": {
@@ -241,15 +242,5 @@
   },
   "engines": {
     "node": ">=22.12"
-  },
-  "overrides": {
-    "tar": "8.2.2",
-    "minimatch": "11.0.25",
-    "app-builder-lib": {
-      "semver": "7.8.6"
-    },
-    "electron-updater": {
-      "semver": "7.8.6"
-    }
   }
 }

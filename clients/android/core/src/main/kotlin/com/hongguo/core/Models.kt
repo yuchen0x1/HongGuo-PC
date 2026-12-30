@@ -10,7 +10,7 @@ package com.hongguo.core
 
 /** 产品与协议常量（与 src/core/version.mjs 对齐；仅作脚手架声明，发版由主协调者统一更新）。 */
 object CoreVersion {
-    const val PRODUCT_VERSION: String = "6.56.0"
+    const val PRODUCT_VERSION: String = "6.57.0"
     const val CORE_PROTOCOL_VERSION: String = "1.0"
     const val SYNC_PROTOCOL_VERSION: String = "1.0"
 }
