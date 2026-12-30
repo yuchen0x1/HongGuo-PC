@@ -243,7 +243,13 @@
     "node": ">=22.12"
   },
   "overrides": {
-    "tar": "8.2.1",
-    "minimatch": "11.0.1"
+    "tar": "8.2.2",
+    "minimatch": "11.0.25",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   }
 }
