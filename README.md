@@ -57,7 +57,7 @@ Windows x64 NSIS 安装版检查 GitHub 正式版本。自 6.32 起，下载完�
 
 **[v6.56](https://github.com/yuchen0x1/HongGuo-PC/releases/tag/v6.56)** · 2026-12-30
 
-6.56 是 HongGuo 多平台实施第一阶段（Wave 1）：在保持 Windows 桌面端现有功能、数据与更新链路不变的前提下，完成跨平台共享核心、统一服务契约与 Electron 适配器、HongGuo Sync 参考实现、无头服务端与容器、Web/PWA、Android 编译产物与 Apple/HarmonyOS 源码、Linux/macOS 构建配置。按用户要求本版本尚未发布，当前公开正式版仍为 6.55（v6.55），旧版用户不会收到 6.56 更新提示；正式支持平台仍仅为 Windows x64，其他平台均未发布、不构成支持承诺。
+6.56 是 HongGuo 多平台实施第一阶段（Wave 1）：在保持 Windows 桌面端现有功能、数据与更新链路不变的前提下，完成跨平台共享核心、统一服务契约与 Electron 适配器、HongGuo Sync 参考实现、无头服务端与容器、Web/PWA、Android 编译产物与 Apple/HarmonyOS 源码、Linux/macOS 构建配置。Windows x64 正式版 v6.56 已于 2026-12-30 发布，6.55 及更早版本用户可通过应用内更新收到升级提示；正式支持平台仍仅为 Windows x64。Linux、Web/PWA、Docker 服务端与 Android debug APK 已作为 v6.56-be…
 
 [全部发行记录](https://github.com/yuchen0x1/HongGuo-PC/releases)
 
