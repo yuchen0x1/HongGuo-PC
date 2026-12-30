@@ -94,6 +94,13 @@ for (const flags of [{ prerelease: true }, { draft: true }]) {
 const pkg = require('../package.json');
 const lock = require('../package-lock.json');
 assert.equal(pkg.version, '6.57.0', 'Current source release target must be 6.57.0');
+const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const coreVersionSource = fs.readFileSync(path.join(__dirname, '../src/core/version.mjs'), 'utf8');
+assert.match(coreVersionSource, new RegExp(`export const PRODUCT_VERSION = '${escapeRegExp(pkg.version)}';`),
+  'src/core/version.mjs PRODUCT_VERSION must match package.json');
+const androidModelsSource = fs.readFileSync(path.join(__dirname, '../clients/android/core/src/main/kotlin/com/hongguo/core/Models.kt'), 'utf8');
+assert.match(androidModelsSource, new RegExp(`const val PRODUCT_VERSION: String = "${escapeRegExp(pkg.version)}"`),
+  'Android core PRODUCT_VERSION must match package.json');
 assert.equal(lock.version, pkg.version, 'Lockfile version must match the release');
 assert.equal(lock.packages[''].version, pkg.version, 'Lockfile root package must match the release');
 assert.match(pkg.version, /^\d+\.\d+\.0$/, 'Release versions use two public components and an internal zero patch');

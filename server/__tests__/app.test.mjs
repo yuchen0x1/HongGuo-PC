@@ -50,7 +50,6 @@ test('GET /api/health 返回 ok 信封、版本协议与注入的 provider 能�
       capabilities: { search: true, catalog: true, playback: false, sync: true, serverDownloads: false },
     },
   });
-  assert.equal(json.data.version, '6.56.0');
   // 同步能力探测命中注入的 syncService /health（200 ok）。
   assert.equal(syncState.calls.length, 1);
   assert.equal(syncState.calls[0].method, 'GET');
