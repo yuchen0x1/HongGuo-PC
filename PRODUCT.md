@@ -3,7 +3,7 @@
 ## 平台定位与产品目标（长期）
 
 - HongGuo（产品名「红果短剧」）是多平台产品，不再定位为单一 Windows 软件；桌面端保留现有 Electron + React 应用作为 Windows/Linux/macOS 基础。
-- **当前正式支持平台只有 Windows x64**（Windows 10/11 共用 NSIS 安装包；当前正式版 6.55，EXE 未签名）。其他平台均未发布，不得表述为已支持；平台状态以 [平台支持矩阵](docs/platform-support-matrix.md) 为准。
+- **当前正式支持平台只有 Windows x64**（Windows 10/11 共用 NSIS 安装包；当前正式版 6.56，EXE 未签名）。其他平台仅有预发布候选包，不得表述为已支持；平台状态以 [平台支持矩阵](docs/platform-support-matrix.md) 为准。
 - **规划平台**：Windows 10、Windows 11；Linux（Ubuntu、Debian、Fedora、Arch Linux 等适配发行版）；macOS（Intel、Apple Silicon）；Android 手机/平板/折叠屏；iPhone/iPad；HarmonyOS（按系统版本与开发能力评估）；Android TV、Google TV、Apple TV、Amazon Fire TV；Android Automotive OS；Web 浏览器、PWA、Docker、NAS 私有部署。
 - **智能手表明确不在开发范围**，不纳入路线图或支持矩阵。
 - **统一体验**：所有平台保持统一的产品名称、品牌视觉、版本体系、用户账号体系、内容数据模型、收藏/追剧规则、播放记录格式、设置项语义、同步协议与更新公告体系；UI 按设备适配（桌面工作台、移动端、平板自适应、TV 10 英尺、车载安全交互、浏览器），不把桌面 UI 原样搬到其他设备。
@@ -13,7 +13,7 @@
 
 ## 当前源码与后续边界（2026-12-28）
 
-正式版为6.55（`v6.55`，2026-12-28 发布，冻结源码 `c9872b04`）：承接 S2.1/S2.2 的12个`src/ui`组件、Modern Cinema语义令牌、路由表、独立详情及首页/发现接入，`a865fd8` 海报地址校验，并新增跨平台规划与 S3 静态边界守卫；`v6.54` 因 CRLF 路由检查失败未发布、标签保留。S2.2 历史839单元+128平台检查、47 GUI与6播放检查见升级计划第13节；6.55 同提交 CI 为840单元+129平台检查，真实安装器升级与6.53→6.55应用内更新见回执。**6.56 为跨平台实施 Wave 1 候选，按用户要求未发布新版本**（`6.56.0` 已在 main，Test `52544423984` 与 Platform artifacts `52544424020` 全绿，Android 本机编译 3 个 debug APK + 21 JUnit；未打 `v6.56` 标签、无 6.56 Release，回执见 [release-6.56](docs/release-6.56.md)）：新增 `src/core` 共享核心、`src/services`/`src/platform` 服务契约与 Electron 适配、HongGuo Sync 参考实现、无头服务端与 Docker 模板、Web/PWA 构建（CI 真实 MP4 解码播放验收）、Linux AppImage/deb（CI 安装启动主窗口）、Android debug APK 及 Apple/HarmonyOS 源码与静态契约门禁；平台检查 138 项。**正式支持仍只有 Windows x64**；Ubuntu 已达「可安装（仅 CI）」，Web/PWA、Docker、Android 系与 AAOS 占位包为「可构建」，Apple/HarmonyOS/macOS 仍「开发中」；所有非 Windows 平台均未发布、未真机验收、不构成支持；安装版逐集实播等限制不因源码构建而消失。
+正式版为6.55（`v6.55`，2026-12-28 发布，冻结源码 `c9872b04`）：承接 S2.1/S2.2 的12个`src/ui`组件、Modern Cinema语义令牌、路由表、独立详情及首页/发现接入，`a865fd8` 海报地址校验，并新增跨平台规划与 S3 静态边界守卫；`v6.54` 因 CRLF 路由检查失败未发布、标签保留。S2.2 历史839单元+128平台检查、47 GUI与6播放检查见升级计划第13节；6.55 同提交 CI 为840单元+129平台检查，真实安装器升级与6.53→6.55应用内更新见回执。**6.56 已作为 Windows x64 正式版发布（`v6.56`，2026-12-30；6.55→6.56 应用内更新已验证）**；Wave 1 跨平台真实工件以预发布 `v6.56-beta.2` 提供（Test `52548269755`、Windows 候选 `52548269727`、发布 `52646260986`、更新验证 `52646741512`、Platform artifacts `52548201661` 全成功，回执见 [release-6.56](docs/release-6.56.md)）：新增 `src/core` 共享核心、`src/services`/`src/platform` 服务契约与 Electron 适配、HongGuo Sync 参考实现、无头服务端与 Docker 模板、Web/PWA 构建（CI 真实 MP4 解码播放验收）、Linux AppImage/deb（CI 安装启动主窗口）、Android debug APK 及 Apple/HarmonyOS 源码与静态契约门禁；平台检查 138 项。**正式支持仍只有 Windows x64**；Ubuntu 已达「可安装（仅 CI）」，Web/PWA、Docker、Android 系与 AAOS 占位包为「可构建」，Apple/HarmonyOS/macOS 仍「开发中」；所有非 Windows 平台仅以预发布候选包提供、未真机验收、不构成支持；安装版逐集实播等限制不因源码构建而消失。
 
 6.56 已建立共享核心与服务层源码，但**尚未接入现有 Electron 界面**；S3 全页面重写仍未开始。新建/改造文件必须零平台边界违规；仅字节未改旧文件可按SHA-256与违规清单冻结，不能用全仓净减少抵消。仅`src/main.jsx`组合注入具体适配器，App无特权。静态守卫不代替业务规则、Token/a11y和真实行为专项测试。
 

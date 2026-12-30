@@ -1,7 +1,7 @@
 # HongGuo 平台支持矩阵
 
-更新日期：2026-12-29（北京时间）。
-当前正式版本 6.55（`6.55.0`，2026-12-28 发布，冻结源码 `c9872b04`）；`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。**6.56 为跨平台实施 Wave 1 候选，按用户要求不发布新版本**，最新公开 Release 仍为 v6.55。Wave 1 已在 main 通过全量 Test（`52544423984`，单元 + 138 平台检查）与 Platform artifacts（`52544424020`：Web 真实 MP4 解码验收、Docker 镜像与健康检查、Linux AppImage/deb 构建与 deb 安装启动冒烟、macOS 静态配置检查）；Android 系 3 个 debug APK 与 `:core:test` 21 项 JUnit 在本机真实编译核验。回执见 [release-6.56.md](release-6.56.md)。S2/平台规划来源快照 `a865fd8`，随 6.55 发行。
+更新日期：2026-12-30（北京时间）。
+当前正式版本 **6.56**（`6.56.0`，2026-12-30 发布，冻结源码 `a37c5186`，Windows x64 安装器 `hongguo-downloader-6.56-win-x64-setup.exe`，SHA-256 `e0fd9119…e1c6`）；上一正式版 6.55（`c9872b04`）与 `latest.yml` 历史资产保留，`v6.54` 失败标签不移动。**跨平台实施 Wave 1 的其他真实工件以预发布 `v6.56-beta.2` 发布**（Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK），均为候选、非正式支持。v6.56 同提交 Test `52548269755`、Windows 候选 `52548269727`、受控发布 `52646260986`、README 同步 `52646371328`、6.55→6.56 应用内更新 `52646741512` 与 Platform artifacts `52548201661` 均成功。回执见 [release-6.56.md](release-6.56.md)。
 规则来源：[平台路线图](platform-roadmap.md) · [跨平台架构](cross-platform-architecture.md) · [S3 升级计划](modern-cinema-upgrade-plan.md)。
 
 本矩阵记录**真实验收状态**，不是宣传页。未达到“正式支持”的平台不得在 README、界面、发行说明或对话中表述为已支持。**可编译不等于正式支持；能启动不等于功能完成。**
@@ -26,8 +26,8 @@
 
 | 平台 | 当前阶段 | 路线图 | 正式发布 | 当前说明 / 下一步 |
 | --- | --- | --- | --- | --- |
-| Windows 11 x64 | 正式支持 | P0 | 是（v6.55；6.56 候选待发布） | 当前正式支持范围；与 Windows 10 共用 win-x64 NSIS 安装包。6.56 桌面运行时逻辑不变，仅版本与仓库跨平台基础。 |
-| Windows 10 x64 | 正式支持 | P0 | 是（同一安装包；6.56 候选待发布） | 与 Windows 11 共用安装包，属官方支持范围；但**缺独立 Windows 10 实机验收登记**，属于既有证据缺口；不得把 Windows Server CI 当 Win10 实机。 |
+| Windows 11 x64 | 正式支持 | P0 | 是（v6.56） | 当前正式支持范围；与 Windows 10 共用 win-x64 NSIS 安装包。6.56 桌面运行时逻辑不变，仅版本与仓库跨平台基础；6.55→6.56 应用内更新已验证。 |
+| Windows 10 x64 | 正式支持 | P0 | 是（同一安装包 v6.56） | 与 Windows 11 共用安装包，属官方支持范围；但**缺独立 Windows 10 实机验收登记**，属于既有证据缺口；不得把 Windows Server CI 当 Win10 实机。 |
 | Linux · Ubuntu | 可安装（仅 Ubuntu x64 CI 环境） | P1 | 否 | CI `52544424020` 已构建 AppImage + deb x64（不含 FFmpeg），deb 安装后 `/usr/bin/hongguo` 启动并显示「红果短剧」主窗口；未上传为 Release，播放/下载/迁移/Wayland/密钥环/实机未验证。 |
 | Linux · Debian | 未开始 | P1 | 否 | 在 Ubuntu 路径稳定后验证稳定版依赖与库版本跨度；本轮无独立目标/验证。 |
 | Linux · Fedora | 未开始 | P1 | 否 | 需验证 Wayland、SELinux、媒体与托盘。 |
@@ -54,7 +54,7 @@
 | HongGuo Sync（同步服务/协议） | 开发中 | P10 | 否 | JS 参考实现：协议/冲突/客户端引擎/单命名空间服务端，60 项测试通过，含 180 天双条件墓碑、快照重基、幂等、撤销；**未接入任何客户端界面，无 TLS/限流/多用户，原生端未消费完整夹具**，不宣称可用。 |
 | 智能手表 | 不开发 | — | 否 | 明确不在开发范围，不纳入路线图承诺。 |
 
-> 阶段说明（6.56 Wave 1）：升级到「可构建」的依据是同提交 CI 或本机真实构建记录与工件校验（Linux AppImage/deb、Web 构建、Docker 镜像、Android debug APK）；升级到「可安装」仅指 Linux Ubuntu CI 环境 deb 安装并出现主窗口。**这些工件均未作为 6.56 Release 发布、未在真实用户设备完成播放/下载/迁移/同步验收，均不构成正式支持**；iOS/tvOS/HarmonyOS 仍停留在源码与 22 项静态契约门禁，未编译。
+> 阶段说明（6.56 Wave 1）：升级到「可构建」的依据是同提交 CI 或本机真实构建记录与工件校验（Linux AppImage/deb、Web 构建、Docker 镜像、Android debug APK）；升级到「可安装」仅指 Linux Ubuntu CI 环境 deb 安装并出现主窗口。**这些工件仅作为 `v6.56-beta.2` 预发布候选提供，未在真实用户设备完成播放/下载/迁移/同步验收，均不构成正式支持**；iOS/tvOS/HarmonyOS 仍停留在源码与 22 项静态契约门禁，未编译。
 
 ## 3. 验收明细表
 
@@ -62,8 +62,8 @@
 
 | 平台 | 已实现 | 可构建 | 可安装 | 启动检查 | 播放检查 | 下载检查 | 数据迁移 | 同步 | 真实设备验收 | 正式发布 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Windows 11 x64 | 通过 | 通过 | 通过 | 通过 | 部分（历史线路验证；6.55 无安装版逐集实播） | 通过 | 通过 | 未接入界面（6.56 有 JS 参考实现；官方进度另列） | 部分 | 是（v6.55；6.56 候选待发布） |
-| Windows 10 x64 | 通过（共用源码） | 通过（共用工件） | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未接入界面（官方进度能力共用源码，未单独实测） | 未单独登记 | 是（同一安装包，既有支持范围） |
+| Windows 11 x64 | 通过 | 通过 | 通过 | 通过 | 部分（历史线路验证；6.56 无安装版逐集实播） | 通过 | 通过 | 未接入界面（6.56 有 JS 参考实现；官方进度另列） | 部分 | 是（v6.56） |
+| Windows 10 x64 | 通过（共用源码） | 通过（共用工件） | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未单独验证 | 未接入界面（官方进度能力共用源码，未单独实测） | 未单独登记 | 是（同一安装包 v6.56，既有支持范围） |
 | Linux · Ubuntu | 部分（Electron 共用桌面源码 + `build:linux`） | 通过（CI `52544424020` 产出 AppImage + deb x64） | 通过（CI 安装 `dist/*.deb` 到 `/usr/bin/hongguo`） | 部分（Xvfb 中主窗口「红果短剧」可见；非实机桌面） | 未开始 | 未开始 | 未开始 | 未接入界面 | 未开始（无 Ubuntu 实机） | 否 |
 | Linux · Debian | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
 | Linux · Fedora | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 未开始 | 否 |
@@ -95,10 +95,10 @@
 
 ### Windows x64（唯一正式支持）
 
-- **当前发行**：6.55，`v6.55`，冻结源码 `c9872b04b26efd6118d4f3414d54a3a2459f287b`；安装器 `hongguo-downloader-6.55-win-x64-setup.exe`，157,217,080 字节，SHA-256 `a59221d77c6bade6fa949db7b30ef3b1b1e31a3e7d9ca10051988808d4d8fb44`；EXE 未签名。回执见 [release-6.55.md](release-6.55.md)。
+- **当前发行**：6.56，`v6.56`，冻结源码 `a37c5186ea5505cdde096d80137eeae504ce2a98`；安装器 `hongguo-downloader-6.56-win-x64-setup.exe`，157,217,203 字节，SHA-256 `e0fd9119b1b3f23cc70696a40c93b96c42c3d1aa830f204d18f65095c753e1c6`；EXE 未签名。回执见 [release-6.56.md](release-6.56.md)。上一正式版 6.55 见 [release-6.55.md](release-6.55.md)。
 - **6.55 CI / 回归**：同提交标签 Test `52298406495`、Windows 候选 `52298406462` 成功（840 单元测试、129 项平台检查含边界守卫 77 文件/38 冻结/26 规则用例、安装载荷逐字节、首启浅色、隔离安装、同版本重装、6.53.0→6.55.0 真实安装器升级）；发布 `52300241990`、README 同步 `52300373934`、6.53→6.55 真实应用内更新 `52300421252` 成功。
 - **历史发行**：6.53，`v6.53`，冻结源码 `ca3ce26`（Test `51956400422`、Windows 候选 `51956400462`、发布 `51957902059`）；`v6.54` 冻结于 `bc4819a`，因 Windows 候选 `52115794321` 路由检查 CRLF 失败未发布。
-- **6.56 候选（Wave 1，按用户要求不发布）**：产品版本 `6.56.0`，Windows 桌面运行时逻辑与 6.55 相同；新增共享核心/服务契约/Sync 参考实现/无头服务端/Web/原生源码与构建成果，不改变现有支持范围。main 全量 Test `52544423984` 通过（单元 + 138 平台检查）；Platform artifacts `52544424020` 全绿；此前指向失败提交的未发布 `v6.56` 标签已删除，未触发 Windows 发布、未生成 6.56 Release，也不存在 6.55→6.56 升级验收。详见 [release-6.56.md](release-6.56.md)。
+- **6.56 发行（Wave 1）**：产品版本 `6.56.0`，Windows 桌面运行时逻辑与 6.55 相同；标签 Test `52548269755`、Windows 候选 `52548269727`、受控发布 `52646260986`、README 同步 `52646371328`、6.55→6.56 真实应用内更新 `52646741512` 均成功，旧版用户能收到更新提示。跨平台候选工件（Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK）以预发布 `v6.56-beta.2` 发布，非正式支持。详见 [release-6.56.md](release-6.56.md)。
 - **播放边界**：6.55 未新做安装版逐集实播，也未在曾发生显卡冻结的实机复测 GPU 安全模式；S2.2 源码窗口真实分集片段检查仅见升级计划第13节，不替代安装版实播。仅 ByteVC2 分集不支持；播放能力仍按线路与分集逐集判断。Win11 播放列写“部分”，Win10 无独立实测写“未单独验证”，不因共享包写“通过”。
 - **真实设备验收**：6.55 在独立 Windows runner 完成隔离安装、重装、6.53→6.55 安装器升级与应用内升级；未做真机人工拖动、整集播完/自动连播、声音输出；Windows 10 缺独立实机登记。故真实设备列为“部分”/“未单独登记”。
 - **同步**：HongGuo Sync 未接入桌面界面；6.56 的 JS 参考实现不改变这一点。6.47 起的官方红果账号进度读取/上传是独立来源能力；不支持同步本机收藏/设置/下载元数据，也不占用 Sync 的“部分通过”。
@@ -112,7 +112,7 @@
 
 ### Linux
 
-- 6.56 新增 `build:linux`（AppImage/deb x64，不内置 FFmpeg）、`build.linux` 配置与 `platform-artifacts` 的 `linux-desktop` CI job，并新增 [linux-desktop-build.md](linux-desktop-build.md)。CI `52544424020` 已产出 `hongguo-linux-desktop-candidate`（AppImage + deb，上传为工作流 artifact，**不作为 Release 发布**）；同 job 安装 deb 后 `/usr/bin/hongguo` 在 Xvfb 中启动，`xdotool` 观测到「红果短剧」主窗口（第 4 次探测），构成 Ubuntu x64 CI 环境的安装与启动冒烟证据。
+- 6.56 新增 `build:linux`（AppImage/deb x64，不内置 FFmpeg）、`build.linux` 配置与 `platform-artifacts` 的 `linux-desktop` CI job，并新增 [linux-desktop-build.md](linux-desktop-build.md)。CI `52548201661` 产出 AppImage + deb，并以预发布 `v6.56-beta.2` 提供（非正式支持）；同 job 安装 deb 后 `/usr/bin/hongguo` 在 Xvfb 中启动，`xdotool` 观测到「红果短剧」主窗口（第 4 次探测），构成 Ubuntu x64 CI 环境的安装与启动冒烟证据。
 - 未验证：Ubuntu 真实桌面/物理机、Wayland/X11 交互、托盘、密钥环、FFmpeg/媒体播放、字体、下载与更新；AppImage 未单独启动；Debian/Fedora/Arch/其他版本保持“未开始”。进入“基础功能通过”须在真实发行版完成浏览/播放/下载/迁移验证。
 
 ### Android / iOS / TV / HarmonyOS / 车载

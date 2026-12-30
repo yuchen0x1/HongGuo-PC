@@ -1,14 +1,14 @@
 # HongGuo 跨平台架构：现状审计与目标边界
 
 更新日期：2026-12-28（北京时间）。
-源码审计来源：`a865fd8`（S2.1/S2.2）；当前正式版为 6.55（`v6.55`，冻结源码 `c9872b04`）。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。**6.56 为跨平台实施 Wave 1 候选**（`6.56.0`，待同提交 CI/发布，回执见 [release-6.56.md](release-6.56.md)）：第 1–8 节的审计与目标边界保留，6.56 已落地的实现范围、位置与限制见第 11 节；实现存在不等于已接入桌面界面或平台已支持。
+源码审计来源：`a865fd8`（S2.1/S2.2）；当前正式版为 6.56（`v6.56`，冻结源码 `a37c5186`，Windows x64）。`v6.54` 已冻结但 Windows 候选失败、未发布，标签不移动。**跨平台实施 Wave 1 的其他真实工件以预发布 `v6.56-beta.2` 提供**（回执见 [release-6.56.md](release-6.56.md)）：第 1–8 节的审计与目标边界保留，6.56 已落地的实现范围、位置与限制见第 11 节；实现存在不等于已接入桌面界面或平台已支持。
 关联文档：[平台路线图](platform-roadmap.md) · [平台支持矩阵](platform-support-matrix.md) · [S3 现代影院升级计划](modern-cinema-upgrade-plan.md)。
 
 本文区分**源码事实**、**目标架构设计**和**尚未实现的协议**。目标架构是后续增量迁移的边界，不代表这些模块已经存在；本轮不进行大规模跨平台重写，也不改变现有 Windows 版本的运行路径和数据格式。6.56 的新增代码为共享核心/服务层/Sync/服务端/Web/原生脚手架的候选实现，桌面运行路径（`main.js`、`preload.js`、现有界面）未改。
 
 ## 0. 结论摘要
 
-1. **桌面端继续保留 Electron + React。** 当前正式支持平台只有 Windows x64（Windows 10/11 共用安装包）。Linux、macOS 及所有移动、电视、车载、Web、服务器平台均未发布，必须按路线图和矩阵据实记录。
+1. **桌面端继续保留 Electron + React。** 当前正式支持平台只有 Windows x64（Windows 10/11 共用安装包）。Linux、Web、Docker 与 Android 系有预发布候选包，macOS、iOS、tvOS、HarmonyOS 仅有源码；均非正式支持，必须按路线图和矩阵据实记录。
 2. **当前桌面运行代码仍不是跨平台共享核心。** 审计快照中 `main.js` 6,588 行，同时承担 Electron 生命周期、窗口/托盘、114 个 IPC 注册、取源、播放、下载队列、文件系统和更新；`preload.js` 暴露 147 个 `electronAPI` 方法/订阅器；渲染层 34 个文件使用了其中 128 个不同方法。界面直接依赖全局 `window.electronAPI`，没有可注入的业务服务层。6.56 已**新增**独立于旧界面的 `src/core`、`src/services`、`src/platform/{contracts,electron}`，但桌面界面尚未迁移接入（第 11 节）。
 3. **已有可复用资产，但边界不完整。** `src/native` 中多数内容、目录、搜索、播放来源、错误分类模块不直接依赖 Electron；当前渲染层已有 11 个纯 `.mjs` 模型（6.53 为 10 个，S2 新增 `seriesDetailModel.mjs`）。S2.1/S2.2 已实现 `src/ui`、独立详情与首页/发现接入；6.56 前尚无 `src/core`/`src/services`/`src/platform/electron` 目标分层，现已创建共享核心与服务层候选实现（第 11 节），旧业务规则仍与主进程闭包、JSON 持久化和系统能力耦合，不能视为已迁移。
 4. **平台差异不能靠分支堆叠。** `main.js` 与 `src/native` 非测试 `.js/.cjs` 有 38 处 `process.platform` 文本引用（含注释；统计于 `a865fd8`），包含 `win32` 托盘/便携/更新/GPU 检测、`darwin` 窗口/Dock、Windows x64 更新限制等。Linux 基本未验证，macOS 仅有历史发行和残留构建配置。
@@ -318,7 +318,7 @@ P10 至少覆盖：两设备离线新增/删除后重连；180 天与活跃游�
 | 上游接口/播放画像变化 | 全部 | 沿用现有诊断与单变量排查纪律；协议版本化，平台差异不影响核心错误分类 |
 | 大模块拆分引入回归 | Windows/桌面 | 服务化只包现有 IPC，不先改主进程契约；每次抽离补特征测试与真实回归，按 S3 阶段推进 |
 
-## 10. 6.56 Wave 1 实现快照（2026-12-29 更新；未发布 / 未接入旧界面 / 未真机）
+## 10. 6.56 Wave 1 实现快照（2026-12-30 更新；Windows 已发布 / 跨平台为预发布候选 / 未接入旧界面 / 未真机）
 
 | 模块 | 位置 | 当前实现 | 验证与限制 |
 | --- | --- | --- | --- |
@@ -328,7 +328,7 @@ P10 至少覆盖：两设备离线新增/删除后重连；180 天与活跃游�
 | 无头服务端 | `server/**`、`Dockerfile`、`docker-compose.yml`、`.dockerignore` | Node 22 `node:http`；`/api/health`、内容/播放 API 包装（上游搜索本机 HTTP 444 → 502 信封）、静态托管与 CSP/安全头、`/api/sync*` 挂载、单行日志脱敏 | 28 项测试；CI `52544424020` 构建 `hongguo-server:ci` 并验证容器 `/api/health`；无服务端下载/转码、未推送镜像仓库 |
 | Web / PWA | `web/**`（React 19 + Vite 8 独立配置）、`scripts/check-web-acceptance.mjs` | 8 视图、hash 路由、本地资料库/进度/设置、响应式布局与主题、PWA manifest/SW/图标、原生 mp4/HLS 判定 | 70 单元 + 49 项构建/PWA/静态检查；CI 无头 Chromium 真实 MP4 解码、播放推进与进度落盘；未接 Sync、无本地下载、未真实浏览器矩阵/真实上游内容 |
 | 原生工程 | `clients/android/**`、`clients/apple/**`、`clients/harmony/**`、`scripts/check-android-build.cjs`、`scripts/check-native-apple-harmony.cjs` | Android `:core/:app/:tv/:automotive` 已编译 debug APK；Apple `HongGuoCore` + iOS/tvOS 与 HarmonyOS NEXT ArkTS/ArkUI 为源码 | Android `:core:test` 21/21 + 3 debug APK aapt2 核验（**未 adb 安装/未真机/未 release 签名**）；Apple/Harmony 22 项静态契约门禁 + 34 XCTest 用例，**未编译未上架**；automotive 无播放器 |
-| 桌面构建扩展 | `package.json`（`build:linux` 等）、`.github/workflows/platform-artifacts.yml`、`docs/linux-desktop-build.md` | Linux AppImage/deb x64 配置（不内置 FFmpeg）；macOS 手动未签名打包工作流开关；Web/Docker/Linux CI job | CI `52544424020` 全绿：产出 AppImage/deb 并安装 deb、启动「红果短剧」主窗口（Xvfb）；macOS 仅静态配置检查，未签名/未打包；**均未作为 6.56 Release 发布** |
+| 桌面构建扩展 | `package.json`（`build:linux` 等）、`.github/workflows/platform-artifacts.yml`、`docs/linux-desktop-build.md` | Linux AppImage/deb x64 配置（不内置 FFmpeg）；macOS 手动未签名打包工作流开关；Web/Docker/Linux CI job | CI `52548201661` 全绿：产出 AppImage/deb 并安装 deb、启动「红果短剧」主窗口（Xvfb）；macOS 仅静态配置检查，未签名/未打包；Linux/Web/Docker/Android 工件以 `v6.56-beta.2` 预发布，**非正式支持** |
 
 边界：上述源码均未改变 Windows 桌面运行逻辑、数据格式与更新链路；`docs/platform-support-matrix.md` 为各平台阶段单一来源。第 2.4 节端口表是目标分工，各平台适配器实现状态以矩阵与 `clients/README.md` 为准。
 

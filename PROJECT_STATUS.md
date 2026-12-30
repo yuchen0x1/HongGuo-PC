@@ -1,14 +1,14 @@
 # 项目状态（自主维护视图）
 
-更新时间：2026-12-29（北京时间）。
+更新时间：2026-12-30（北京时间）。
 
 | 项目 | 状态 |
 |---|---|
-| 当前正式版 | 6.55（`v6.55`，2026-12-28 21:01 北京时间发布）；冻结源码 `c9872b04b26efd6118d4f3414d54a3a2459f287b`，安装器 `hongguo-downloader-6.55-win-x64-setup.exe` 157,217,080 字节、SHA-256 `a59221d77c6bade6fa949db7b30ef3b1b1e31a3e7d9ca10051988808d4d8fb44`；回执见 [release-6.55](docs/release-6.55.md)。`v6.54` 冻结候选因 CRLF 路由检查失败未发布，标签保留不移动 |
-| 当前候选 | **6.56（Wave 1，跨平台实施第一阶段，按用户要求不发布）**：main 源码版本 `6.56.0`，新增共享核心、服务契约/Electron 适配、HongGuo Sync 参考实现、无头服务端、Web/PWA、Android 真实 debug APK、Apple/Harmony 源码与契约门禁、Linux/macOS 构建配置。Test `52544423984`（单元 + 138 平台检查）与 Platform artifacts `52544424020` 全绿；未发布 6.56 Release，未打 `v6.56` 标签，公开版仍为 6.55；回执见 [release-6.56](docs/release-6.56.md) |
-| 当前正式支持平台 | **仅 Windows x64**（Windows 10/11 共用 NSIS 安装 EXE + `latest.yml`；EXE 未签名）。Win10 保持既有支持范围但缺独立实机证据，安装/启动/播放/下载/迁移不能因共用工件写通过；**其他平台均未发布、不构成支持** |
+| 当前正式版 | 6.56（`v6.56`，2026-12-30 08:30 北京时间发布，Windows x64）；冻结源码 `a37c5186ea5505cdde096d80137eeae504ce2a98`，安装器 `hongguo-downloader-6.56-win-x64-setup.exe` 157,217,203 字节、SHA-256 `e0fd9119b1b3f23cc70696a40c93b96c42c3d1aa830f204d18f65095c753e1c6`；6.55→6.56 应用内更新 `52646741512` 通过；回执见 [release-6.56](docs/release-6.56.md)。上一正式版 6.55 见 [release-6.55](docs/release-6.55.md) |
+| 当前预发布 | **跨平台候选包 `v6.56-beta.2`（预发布、非正式支持）**：Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK；macOS/iOS/tvOS/HarmonyOS 无编译包 |
+| 当前正式支持平台 | **仅 Windows x64**（Windows 10/11 共用 NSIS 安装 EXE + `latest.yml`；EXE 未签名）。Win10 保持既有支持范围但缺独立实机证据，安装/启动/播放/下载/迁移不能因共用工件写通过；**其他平台仅有预发布候选包，不构成支持** |
 | 平台路线图 | 已将除智能手表外的以下平台全部纳入长期规划：Windows 10/11、Linux（Ubuntu/Debian/Fedora/Arch 等）、macOS（Intel/Apple Silicon）、Android 手机/平板/折叠屏、iPhone/iPad、HarmonyOS、Android TV/Google TV/Apple TV/Fire TV、Android Automotive OS、Web/PWA、Docker/NAS 私有部署；**智能手表明确不开发** |
-| 跨平台阶段 | P0 进行中；按 [platform-support-matrix.md](docs/platform-support-matrix.md) 证据：Ubuntu 已在 CI 安装 deb 并启动主窗口，升为**可安装（仅 Ubuntu x64 CI）**；Web/PWA、Docker、Android 手机/平板/折叠屏、Android TV/Google TV/Fire TV、Android Automotive 占位包升为**可构建**（Web 真实 MP4 解码验收、Docker 容器健康检查、Android 3 个 debug APK + 21 JUnit + aapt2 核验）；macOS、iOS/iPadOS、tvOS、HarmonyOS NEXT、NAS、HongGuo Sync 为**开发中**；Debian/Fedora/Arch、HarmonyOS Android 兼容版本仍未开始。**所有非 Windows 平台均未发布、未真机验收、不构成正式支持**，Android 未 adb 安装/未真机运行，Linux 未做播放/下载/迁移。路线图见 [platform-roadmap.md](docs/platform-roadmap.md) |
+| 跨平台阶段 | P0 进行中；按 [platform-support-matrix.md](docs/platform-support-matrix.md) 证据：Ubuntu 已在 CI 安装 deb 并启动主窗口，升为**可安装（仅 Ubuntu x64 CI）**；Web/PWA、Docker、Android 手机/平板/折叠屏、Android TV/Google TV/Fire TV、Android Automotive 占位包升为**可构建**（Web 真实 MP4 解码验收、Docker 容器健康检查、Android 3 个 debug APK + 21 JUnit + aapt2 核验）；macOS、iOS/iPadOS、tvOS、HarmonyOS NEXT、NAS、HongGuo Sync 为**开发中**；Debian/Fedora/Arch、HarmonyOS Android 兼容版本仍未开始。**所有非 Windows 平台仅以 `v6.56-beta.2` 预发布候选包提供、未真机验收、不构成正式支持**，Android 未 adb 安装/未真机运行，Linux 未做播放/下载/迁移。路线图见 [platform-roadmap.md](docs/platform-roadmap.md) |
 | S2/S3状态 | S2.1/S2.2 已实现 12 基础组件、独立详情与首页/发现接入，历史验收见升级计划第 12/13 节；S3 全页面重写未开始，现行约束在第 14 节。6.56 已建立 `src/core`、`src/services`、`src/platform/{contracts,electron}` 与共享核心/服务检查，但**尚未接入现有桌面界面**；边界守卫扫描 97 文件、冻结 38 旧文件、0 新增/改动违规、26 项规则自测，不能写成桌面业务已迁移 |
 | 6.55 源码回归 | 同提交标签 Test `52298406495` 与 Windows 候选 `52298406462` 成功：840/840 单元测试、129 项平台检查、安装载荷 4 文件逐字节、首启浅色、隔离安装、同版本重装、6.53.0→6.55.0 真实安装器升级；发布 `52300241990`、README 同步 `52300373934`（提交 `9020c8e`）、6.53→6.55 真实应用内更新 `52300421252` 成功 |
 | 6.56 构建与验收 | 既有 840 单元测试列表未改动；平台检查 129→138；新增自动化 282 项通过（共享核心 84、同步核心 43、服务契约 40、服务端 28、Web 单元 70、同步 e2e 17）。已装本机忽略目录工具链（Gradle 8.9 + Android SDK 35）并真实编译 3 个 Android debug APK、21/21 `:core:test`；Apple/Harmony 静态门禁 22 项。**CI `52544424020`** 全绿：真实 MP4 无头 Chromium 解码播放与进度落盘、Docker 镜像与健康检查、Linux AppImage/deb 构建及 deb 安装启动主窗口、macOS 静态配置 13/13。上游搜索本机 HTTP 444。**Android 未 adb 安装/真机运行；Linux 未播放/下载/迁移；Web 未多浏览器矩阵；macOS/iOS/HarmonyOS 未编译未签名** |
@@ -18,6 +18,6 @@
 | 数据与播放边界 | 6.53.0→6.55.0 真实安装器升级与应用内更新保留隔离资料已验证；6.56 桌面运行时逻辑与数据格式未改，升级基线 `previousRelease` 已改 6.55.0；`data.json.bak` 恢复机制保留；仅 ByteVC2 分集仍不支持；播放能力按线路与分集逐集判断；Web 已用真实 MP4 验证解码播放与进度落盘，未验证完整续播/多集连播与真实上游内容 |
 | 已知验收边界 | 6.55/6.56 未新做整集播完/自动连播、声音输出、真机人工拖动、安装版逐集实播或 Windows 10 独立实机验收；S2.2 源码窗口/片段检查不替代安装版结论；Linux 仅 CI 安装启动未播放/下载/迁移，Android 仅 debug APK 未真机，Web 仅真实 MP4 自动化验收未多浏览器人工验收，Docker 仅容器健康检查未部署 NAS，macOS/iOS/HarmonyOS 未编译未签名；官方红果账号进度读写是独立来源能力，不计 HongGuo Sync |
 | 架构与静态门禁 | Electron 45.5.0 + React 19.3.1 + Vite 8.4.0 + Node 22.12+；main 6588 行、preload 147 方法/114 IPC 注册、前端 34 文件引用桥/128 静态具名调用、纯组件模型 11 个。旧违规 SHA-256+列表冻结，仅未改可留；新改零违规，含 ui/pages/helpers/core/services 与间接依赖/类型导入；main.jsx 仅 composition、App 无特权。共享核心纯 ESM 不依赖 Node/浏览器全局；`window.electronAPI` 仅存在于 Electron 适配层；静态门禁不替代规则/Token/a11y 专项 |
-| 下一轮注意 | 6.56 未发布，`previousRelease` 仍保持 6.55.0 及其真实 SHA-256；若后续决定发布，须重打 `v6.56` 并跑完整 Test、Windows 候选、受控发布与 6.55→6.56 应用内更新，再把 `previousRelease` 基线升级到 6.56.0（见 [release-6.56](docs/release-6.56.md)）；本地与远端仅 `main`；未跟踪 `repo/` 为用户本地嵌套副本，勿提交或删除 |
+| 下一轮注意 | 6.56 已发布，`previousRelease` 在 main 仍保持 6.55.0（维持已发布标签 `v6.56` 的可复现门禁）；下一轮 bump 到 `6.57.0` 时必须把 `previousRelease` 改为 6.56.0 与 SHA-256 `e0fd9119b1b3f23cc70696a40c93b96c42c3d1aa830f204d18f65095c753e1c6`（见 [release-6.56](docs/release-6.56.md)）；本地与远端仅 `main`；未跟踪 `repo/` 为用户本地嵌套副本，勿提交或删除 |
 
 架构、构建与测试入口详见 [项目审计](PROJECT_AUDIT.md)、[跨平台架构](docs/cross-platform-architecture.md)、[平台路线图](docs/platform-roadmap.md)、[平台支持矩阵](docs/platform-support-matrix.md)、[现代影院升级计划](docs/modern-cinema-upgrade-plan.md)、[维护看板](docs/maintenance.md) 与 [贡献指南](CONTRIBUTING.md)。
