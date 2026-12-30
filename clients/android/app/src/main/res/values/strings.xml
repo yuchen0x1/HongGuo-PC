@@ -86,6 +86,8 @@
     <string name="player_episode_meta">第 %1$d 集 · %2$s</string>
     <string name="player_error_prefix">播放失败：%1$s</string>
     <string name="player_no_source">服务端未返回可用播放地址。</string>
+    <string name="player_connecting_session">正在连接系统播放会话…</string>
+    <string name="player_session_failed">系统播放会话连接失败（%1$s）</string>
     <string name="player_background_note">后台播放由 Media3 MediaSessionService 提供；需在系统通知权限允许时才会显示媒体通知。</string>
 
     <!-- 通知渠道 -->

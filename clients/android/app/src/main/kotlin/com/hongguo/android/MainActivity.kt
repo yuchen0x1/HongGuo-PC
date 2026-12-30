@@ -156,7 +156,7 @@ private sealed interface DetailState {
 fun HongGuoApp() {
     val context = LocalContext.current
     val repository: ContentRepository = remember { HttpContentRepository(BuildConfig.HONGGUO_API_BASE) }
-    val libraryStore: LibraryStore = remember { LibraryStore(context) }
+    val libraryStore: LibraryStore = remember { LibraryStore.shared(context) }
 
     var selectedTabName by rememberSaveable { mutableStateOf(AppTab.HOME.name) }
     var openedSeriesId by rememberSaveable { mutableStateOf("") }

@@ -362,12 +362,24 @@ class LibraryStore(context: Context) {
     }
 
     companion object {
+        @Volatile
+        private var sharedInstance: LibraryStore? = null
+        private val sharedLock = Any()
+
         private const val TAG = "LibraryStore"
         const val PREFS_NAME = "hongguo_library"
         const val KEY_LIBRARY = "library_v1"
         const val KEY_PROGRESS = "progress_v1"
         const val KEY_HISTORY = "history_v1"
         const val KEY_SETTINGS = "settings_v1"
+
+        /** UI 与 MediaSessionService 共用同一内存实例，避免两个 stale JSON cache 互相覆盖。 */
+        fun shared(context: Context): LibraryStore {
+            sharedInstance?.let { return it }
+            return synchronized(sharedLock) {
+                sharedInstance ?: LibraryStore(context.applicationContext).also { sharedInstance = it }
+            }
+        }
 
         private fun Double.finiteOrZero(): Double = if (this.isFinite()) this else 0.0
 

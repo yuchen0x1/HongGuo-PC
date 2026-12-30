@@ -1,5 +1,7 @@
 package com.hongguo.android.player
 
+import android.content.ComponentName
+import android.os.Bundle
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -39,11 +41,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
 import com.hongguo.android.R
 import com.hongguo.android.data.LibraryStore
@@ -51,6 +56,8 @@ import com.hongguo.android.network.ApiResult
 import com.hongguo.android.network.ContentRepository
 import com.hongguo.android.network.PlayInfo
 import com.hongguo.android.network.SeriesDetail
+import com.hongguo.android.playback.PlaybackService
+import com.hongguo.android.playback.PlaybackIdentityKeys
 import com.hongguo.android.ui.theme.HongGuoColors
 import com.hongguo.core.Episode
 import com.hongguo.core.PlaybackIntent
@@ -61,13 +68,120 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
+private sealed interface PlaybackControllerState {
+    data object Connecting : PlaybackControllerState
+    data class Connected(val controller: MediaController) : PlaybackControllerState
+    data class Failed(val errorType: String) : PlaybackControllerState
+}
+
+@Composable
+private fun rememberPlaybackController(retryToken: Int): PlaybackControllerState {
+    val context = LocalContext.current
+    val sessionToken = remember(context) {
+        SessionToken(context, ComponentName(context, PlaybackService::class.java))
+    }
+    var state by remember(context, retryToken) {
+        mutableStateOf<PlaybackControllerState>(PlaybackControllerState.Connecting)
+    }
+
+    DisposableEffect(sessionToken, retryToken) {
+        var disposed = false
+        state = PlaybackControllerState.Connecting
+        val listener = object : MediaController.Listener {
+            override fun onDisconnected(controller: MediaController) {
+                if (!disposed) state = PlaybackControllerState.Failed("SESSION_DISCONNECTED")
+            }
+        }
+        val future = MediaController.Builder(context, sessionToken)
+            .setListener(listener)
+            .buildAsync()
+        future.addListener(
+            {
+                if (!disposed) {
+                    state = try {
+                        PlaybackControllerState.Connected(future.get())
+                    } catch (error: Exception) {
+                        PlaybackControllerState.Failed(error.javaClass.simpleName.take(48))
+                    }
+                }
+            },
+            ContextCompat.getMainExecutor(context),
+        )
+        onDispose {
+            disposed = true
+            MediaController.releaseFuture(future)
+        }
+    }
+    return state
+}
+
+internal data class PlaybackMediaMetadata(
+    val mediaId: String,
+    val seriesId: String,
+    val vid: String,
+    val vidIndex: Int,
+    val title: String,
+    val subtitle: String,
+    val artist: String,
+)
+
+internal fun playbackStartPositionMs(progress: PlaybackProgress?, durationSec: Double?): Long =
+    (PlaybackRules.resumePosition(progress, durationSec) * 1_000.0).toLong()
+
+internal fun isProgressForActiveMediaItem(activeMediaId: String?, seriesId: String, vid: String): Boolean =
+    activeMediaId == "$seriesId:$vid"
+
+internal fun playbackMediaMetadata(
+    seriesId: String,
+    seriesTitle: String,
+    episode: Episode?,
+    vid: String,
+): PlaybackMediaMetadata = PlaybackMediaMetadata(
+    mediaId = "$seriesId:$vid",
+    seriesId = seriesId,
+    vid = vid,
+    vidIndex = episode?.vidIndex ?: 0,
+    title = seriesTitle.ifBlank { "红果短剧" },
+    subtitle = episode?.title?.ifBlank { "第 ${episode.vidIndex} 集" } ?: "第 $vid 集",
+    artist = "红果短剧",
+)
+
+internal fun buildPlaybackMediaItem(
+    seriesId: String,
+    seriesTitle: String,
+    episode: Episode?,
+    vid: String,
+    url: String,
+): MediaItem {
+    val metadata = playbackMediaMetadata(seriesId, seriesTitle, episode, vid)
+    return MediaItem.Builder()
+        .setMediaId(metadata.mediaId)
+        .setUri(url)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(metadata.title)
+                .setSubtitle(metadata.subtitle)
+                .setArtist(metadata.artist)
+                .setExtras(
+                    Bundle().apply {
+                        putString(PlaybackIdentityKeys.SERIES_ID, metadata.seriesId)
+                        putString(PlaybackIdentityKeys.VID, metadata.vid)
+                        putInt(PlaybackIdentityKeys.VID_INDEX, metadata.vidIndex)
+                    },
+                )
+                .build(),
+        )
+        .build()
+}
+
 /**
- * 播放页（Compose + Media3 ExoPlayer + PlayerView）。
+ * 播放页（Compose + Media3 MediaController + PlayerView）。
  *
  * - 通过 ContentRepository.play() 获取播放地址（不写日志、不落盘）；
+ * - MediaController 连接 PlaybackService 的唯一播放器，系统通知/耳机控制与页面同步；
  * - Player.Listener 监听播放状态 / 播放中 / 错误并更新界面；
  * - 切集：使用 :core 的 pickNextEpisode（按 vidIndex 排序，尊重自动连播设置）；
- * - DisposableEffect 中保存进度并 release 播放器，避免泄漏；
+ * - 退出页面时保存进度并释放 controller future，服务端播放器可继续后台播放；
  * - 结束后自动连播下一集（若存在且 autoNext=true）。
  */
 @Composable
@@ -83,6 +197,7 @@ fun PlayerScreen(
     val context = LocalContext.current
     var vid by rememberSaveable(seriesId) { mutableStateOf(initialVid) }
     var reloadToken by remember { mutableIntStateOf(0) }
+    var controllerRetryToken by remember { mutableIntStateOf(0) }
     var detail by remember(seriesId) { mutableStateOf<SeriesDetail?>(null) }
     var detailFailed by remember(seriesId) { mutableStateOf(false) }
     var playInfo by remember(seriesId, vid, reloadToken) { mutableStateOf<PlayInfo?>(null) }
@@ -92,7 +207,9 @@ fun PlayerScreen(
     var pendingNextVid by remember { mutableStateOf("") }
     val autoNext = remember { libraryStore.settings().playback.autoNext }
 
-    val exoPlayer = remember { ExoPlayer.Builder(context).build() }
+    val connection = rememberPlaybackController(controllerRetryToken)
+    val controller = (connection as? PlaybackControllerState.Connected)?.controller
+    val currentController = rememberUpdatedState(controller)
     val currentVid = rememberUpdatedState(vid)
     val currentDetail = rememberUpdatedState(detail)
     val currentAutoNext = rememberUpdatedState(autoNext)
@@ -100,7 +217,12 @@ fun PlayerScreen(
     // 保存进度（使用 rememberUpdatedState 让 DisposableEffect / 定时循环始终读到最新 vid 与剧集信息）
     val persistProgress = rememberUpdatedState<(Double, Double, PlaybackIntent) -> Unit> { positionSec, durationSec, intent ->
         val activeVid = currentVid.value
-        if (activeVid.isNotEmpty()) {
+        val activeController = currentController.value
+        if (
+            activeVid.isNotEmpty() &&
+            activeController != null &&
+            isProgressForActiveMediaItem(activeController.currentMediaItem?.mediaId, seriesId, activeVid)
+        ) {
             val episode = currentDetail.value?.episodes?.firstOrNull { it.vid == activeVid }
             val safeDuration = if (durationSec.isFinite() && durationSec > 0.0) durationSec else (episode?.durationSec ?: 0.0)
             val safePosition = if (positionSec.isFinite() && positionSec > 0.0) positionSec else 0.0
@@ -148,15 +270,26 @@ fun PlayerScreen(
     }
 
     // 3) 播放地址就绪 -> 设置媒体项并开始播放（地址不写日志）
-    LaunchedEffect(playInfo) {
+    LaunchedEffect(seriesId, vid, playInfo, controller) {
+        val activeController = controller ?: return@LaunchedEffect
         val source = playInfo?.sources?.firstOrNull() ?: return@LaunchedEffect
-        exoPlayer.setMediaItem(MediaItem.fromUri(source.url))
-        exoPlayer.prepare()
-        exoPlayer.playWhenReady = true
+        val episode = detail?.episodes?.firstOrNull { it.vid == vid }
+        val savedProgress = libraryStore.progressFor(seriesId, vid)
+        activeController.setMediaItem(
+            buildPlaybackMediaItem(seriesId, seriesTitle, episode, vid, source.url),
+            playbackStartPositionMs(savedProgress, episode?.durationSec),
+        )
+        activeController.prepare()
+        activeController.playWhenReady = true
     }
 
-    // 4) 监听播放状态
-    DisposableEffect(exoPlayer) {
+    LaunchedEffect(controller) {
+        controller?.volume = libraryStore.settings().playback.volume.toFloat().coerceIn(0f, 1f)
+    }
+
+    // 4) 页面观察 service 中的唯一播放器，不再创建第二台 ExoPlayer。
+    DisposableEffect(controller) {
+        val activeController = controller ?: return@DisposableEffect onDispose { }
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 statusLabel = when (playbackState) {
@@ -167,7 +300,7 @@ fun PlayerScreen(
                     else -> context.getString(R.string.player_status_unknown)
                 }
                 if (playbackState == Player.STATE_ENDED) {
-                    val durationSec = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
+                    val durationSec = activeController.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
                     persistProgress.value(durationSec, durationSec, PlaybackIntent.SAMPLE)
                     val episodes = currentDetail.value?.episodes ?: emptyList()
                     val next = PlaybackRules.pickNextEpisode(episodes, currentVid.value, autoNext = currentAutoNext.value)
@@ -179,8 +312,8 @@ fun PlayerScreen(
                 isPlaying = playing
                 if (!playing) {
                     // 暂停/缓冲时保存一次进度（显式意图，避免被自动采样覆盖）
-                    val durationSec = exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
-                    persistProgress.value(exoPlayer.currentPosition / 1000.0, durationSec, PlaybackIntent.EXPLICIT)
+                    val durationSec = activeController.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
+                    persistProgress.value(activeController.currentPosition / 1000.0, durationSec, PlaybackIntent.EXPLICIT)
                 }
             }
 
@@ -189,8 +322,8 @@ fun PlayerScreen(
                 playError = context.getString(R.string.player_error_prefix, error.errorCodeName)
             }
         }
-        exoPlayer.addListener(listener)
-        onDispose { exoPlayer.removeListener(listener) }
+        activeController.addListener(listener)
+        onDispose { activeController.removeListener(listener) }
     }
 
     // 5) 自动连播：切换到下一集
@@ -206,25 +339,24 @@ fun PlayerScreen(
     }
 
     // 6) 每 5 秒采样一次进度（SAMPLE 意图）
-    LaunchedEffect(exoPlayer, vid) {
+    LaunchedEffect(controller, vid) {
+        val activeController = controller ?: return@LaunchedEffect
         while (isActive) {
             delay(5_000)
-            if (exoPlayer.isPlaying && exoPlayer.duration > 0 && exoPlayer.duration != C.TIME_UNSET) {
-                persistProgress.value(exoPlayer.currentPosition / 1000.0, exoPlayer.duration / 1000.0, PlaybackIntent.SAMPLE)
+            if (activeController.isPlaying && activeController.duration > 0 && activeController.duration != C.TIME_UNSET) {
+                persistProgress.value(activeController.currentPosition / 1000.0, activeController.duration / 1000.0, PlaybackIntent.SAMPLE)
             }
         }
     }
 
-    // 7) 释放播放器并保存最终进度
-    DisposableEffect(exoPlayer) {
-        onDispose {
-            val durationSec = if (exoPlayer.duration != C.TIME_UNSET && exoPlayer.duration > 0) exoPlayer.duration / 1000.0 else 0.0
-            persistProgress.value(exoPlayer.currentPosition / 1000.0, durationSec, PlaybackIntent.EXPLICIT)
-            exoPlayer.release()
+    val closePlayer = {
+        controller?.let { activeController ->
+            val durationSec = activeController.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
+            persistProgress.value(activeController.currentPosition / 1000.0, durationSec, PlaybackIntent.EXPLICIT)
         }
+        onClose()
     }
-
-    BackHandler { onClose() }
+    BackHandler { closePlayer() }
 
     val episodes = detail?.episodes ?: emptyList()
     val currentEpisode = episodes.firstOrNull { it.vid == vid }
@@ -244,7 +376,7 @@ fun PlayerScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(
-                onClick = onClose,
+                onClick = closePlayer,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .semantics { contentDescription = "返回上一页" },
@@ -282,6 +414,29 @@ fun PlayerScreen(
         ) {
             val error = playError
             when {
+                connection is PlaybackControllerState.Failed -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(24.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_session_failed, connection.errorType),
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Button(onClick = { controllerRetryToken += 1 }) {
+                        Text(stringResource(R.string.action_retry))
+                    }
+                }
+
+                controller == null -> Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(color = HongGuoColors.Accent)
+                    Text(stringResource(R.string.player_connecting_session), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                }
+
                 error != null -> Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -323,10 +478,10 @@ fun PlayerScreen(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                             )
                             useController = true
-                            player = exoPlayer
+                            player = controller
                         }
                     },
-                    update = { view -> view.player = exoPlayer },
+                    update = { view -> view.player = controller },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -343,12 +498,12 @@ fun PlayerScreen(
             OutlinedButton(
                 onClick = {
                     previousEpisode?.let { episode ->
-                        persistProgress.value(exoPlayer.currentPosition / 1000.0, 0.0, PlaybackIntent.EXPLICIT)
+                        controller?.let { persistProgress.value(it.currentPosition / 1000.0, 0.0, PlaybackIntent.EXPLICIT) }
                         vid = episode.vid
                         onEpisodeChanged(episode)
                     }
                 },
-                enabled = previousEpisode != null,
+                enabled = previousEpisode != null && controller != null,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -358,8 +513,9 @@ fun PlayerScreen(
             }
             Button(
                 onClick = {
-                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                    controller?.let { if (it.isPlaying) it.pause() else it.play() }
                 },
+                enabled = controller != null,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
@@ -370,12 +526,12 @@ fun PlayerScreen(
             OutlinedButton(
                 onClick = {
                     nextEpisode?.let { episode ->
-                        persistProgress.value(exoPlayer.currentPosition / 1000.0, 0.0, PlaybackIntent.EXPLICIT)
+                        controller?.let { persistProgress.value(it.currentPosition / 1000.0, 0.0, PlaybackIntent.EXPLICIT) }
                         vid = episode.vid
                         onEpisodeChanged(episode)
                     }
                 },
-                enabled = nextEpisode != null,
+                enabled = nextEpisode != null && controller != null,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)

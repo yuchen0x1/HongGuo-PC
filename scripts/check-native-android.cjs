@@ -42,8 +42,10 @@ const REQUIRED_FILES = [
   'app/src/main/kotlin/com/hongguo/android/ui/theme/Theme.kt',
   'app/src/main/kotlin/com/hongguo/android/player/PlayerScreen.kt',
   'app/src/main/kotlin/com/hongguo/android/playback/PlaybackService.kt',
+  'app/src/main/kotlin/com/hongguo/android/playback/PlaybackIdentity.kt',
   'app/src/main/kotlin/com/hongguo/android/data/LibraryStore.kt',
   'app/src/main/kotlin/com/hongguo/android/network/ContentRepository.kt',
+  'app/src/test/kotlin/com/hongguo/android/player/PlaybackMediaItemTest.kt',
   'app/src/main/res/values/strings.xml',
   'app/src/main/res/values/themes.xml',
   'app/src/main/res/values/colors.xml',
@@ -470,6 +472,13 @@ for (const snippet of [
   'MediaSessionService',
   'MediaSession.Builder',
   'ExoPlayer.Builder',
+  'MediaController',
+  'SessionToken',
+  'releaseFuture(future)',
+  'playbackMediaMetadata',
+  'PlaybackIdentityKeys',
+  'persistCurrentProgress',
+  'PROGRESS_SAMPLE_INTERVAL_MS',
   'DefaultMediaNotificationProvider',
   'onGetSession',
   'onTaskRemoved',
@@ -498,6 +507,22 @@ for (const snippet of [
   'https://',
 ]) {
   if (!appKt.includes(snippet)) fail(`app Kotlin missing expected content: ${snippet}`);
+}
+const appPlayer = readAndroid('app/src/main/kotlin/com/hongguo/android/player/PlayerScreen.kt');
+if (/ExoPlayer\.Builder\s*\(/.test(appPlayer)) fail('PlayerScreen must use PlaybackService MediaController, not create a second ExoPlayer');
+if (!appKt.includes('LibraryStore.shared(context)') || !appKt.includes('libraryStore = LibraryStore.shared(this)')) {
+  fail('app UI and PlaybackService must share one LibraryStore instance');
+}
+const appPlayerTest = readAndroid('app/src/test/kotlin/com/hongguo/android/player/PlaybackMediaItemTest.kt');
+for (const snippet of [
+  'mediaItemCarriesStableEpisodeIdentityAndSafeDisplayMetadata',
+  'missingTitleFallsBackWithoutExposingMediaUrlAsMetadata',
+  'playbackStartsAtSavedPositionClampedToKnownDuration',
+  'completedEpisodeStartsAtBeginning',
+  'stalePlayerItemCannotWriteProgressForNewEpisode',
+  'serviceAcceptsOnlyMetadataIdentityMatchingMediaId',
+]) {
+  if (!appPlayerTest.includes(snippet)) fail(`app playback test missing expected case: ${snippet}`);
 }
 if (!/appKt.*R\.string\.playback_channel_name/s.test(appKt) && !appKt.includes('R.string.playback_channel_name')) {
   fail('app Kotlin: playback notification channel name resource should be referenced');

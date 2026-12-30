@@ -3,8 +3,9 @@
 
 // 真实 Android 工具链构建与 APK 核验脚本（非静态断言）。
 //
-// 工具链就绪时：调用 Gradle 执行 :core:test 与三个 assembleDebug，解析 JUnit XML 结果，
-// 用 aapt2 核验 APK 的包名、版本、SDK、权限与组件，并将 APK 复制到
+// 工具链就绪时：调用 Gradle 执行 :core:test、:app:testDebugUnitTest 与三个 assembleDebug，解析 JUnit XML 结果，
+// 先将源码复制到 .local/analysis/android-build/validation-project-*/android（跳过 .gradle/build，兼容同步盘 Cloud Files），
+// 再用 aapt2 核验 APK 的包名、版本、SDK、权限与组件，并将 APK 复制到
 // .local/analysis/android-build/apks/（该目录被 .gitignore 忽略）。
 // 工具链缺失时：输出明确的「未安装工具链」跳过提示，不伪装 PASS；
 // 需要 CI 强制失败时传入 --strict。仅检查工具链而不构建可传入 --check-toolchain。
@@ -19,6 +20,7 @@ const ANDROID_DIR = path.join(ROOT, 'clients', 'android');
 const TOOLCHAINS = path.join(ROOT, '.local', 'toolchains');
 const ANALYSIS = path.join(ROOT, '.local', 'analysis', 'android-build');
 const APK_DIR = path.join(ANALYSIS, 'apks');
+const GENERATED_ANDROID_DIRS = new Set(['.gradle', 'build']);
 const STRICT = process.argv.includes('--strict');
 const CHECK_ONLY = process.argv.includes('--check-toolchain');
 
@@ -28,6 +30,7 @@ const EXPECTED_JAVA_MAJOR = 21;
 const EXPECTED_GRADLE_MAJOR = 8;
 const EXPECTED_GRADLE_MINOR = 9;
 const MIN_JUNIT_TESTS = 21;
+const MIN_APP_JUNIT_TESTS = 6;
 
 const APK_SPECS = [
   {
@@ -198,8 +201,9 @@ function parseVersion(output, label, major, minor) {
   return `Gradle ${gotMajor}.${gotMinor} (${ok ? 'OK' : `需要 ${major}.${minor}+`})`;
 }
 
-function readJunitResults() {
-  const dir = path.join(ANDROID_DIR, 'core', 'build', 'test-results', 'test');
+function readJunitResults(module) {
+  const taskDirectory = module === 'core' ? 'test' : 'testDebugUnitTest';
+  const dir = path.join(VALIDATION_ANDROID_DIR, module, 'build', 'test-results', taskDirectory);
   if (!existsDir(dir)) return { files: [], tests: 0, failures: 0, errors: 0, skipped: 0 };
   const files = fs.readdirSync(dir).filter((f) => f.startsWith('TEST-') && f.endsWith('.xml'));
   const total = { files, tests: 0, failures: 0, errors: 0, skipped: 0 };
@@ -332,21 +336,37 @@ if (CHECK_ONLY) {
   process.exit(0);
 }
 
-const tasks = [':core:test', ...APK_SPECS.map((s) => s.task)];
+const validationRoot = fs.mkdtempSync(path.join(ANALYSIS, 'validation-project-'));
+const VALIDATION_ANDROID_DIR = path.join(validationRoot, 'android');
+fs.mkdirSync(VALIDATION_ANDROID_DIR, { recursive: true });
+fs.cpSync(ANDROID_DIR, VALIDATION_ANDROID_DIR, {
+  recursive: true,
+  dereference: true,
+  force: false,
+  filter: (sourcePath) => {
+    const relative = path.relative(ANDROID_DIR, sourcePath);
+    return !relative || !relative.split(path.sep).some((part) => GENERATED_ANDROID_DIRS.has(part));
+  },
+});
+console.log(`[check-android-build] Gradle source copy: ${path.relative(ROOT, VALIDATION_ANDROID_DIR).split(path.sep).join('/')}`);
+
+const tasks = [':core:test', ':app:testDebugUnitTest', ...APK_SPECS.map((s) => s.task)];
 const gradleResult = runGradle(
   toolchain.gradle,
-  ['--no-daemon', ...tasks, '--console=plain'],
+  ['--no-daemon', '--no-build-cache', ...tasks, '--console=plain'],
   gradleEnv,
-  ANDROID_DIR
+  VALIDATION_ANDROID_DIR
 );
 if (gradleResult.status !== 0) {
   console.error(`[check-android-build] FAIL: Gradle 构建失败（exit=${gradleResult.status}）`);
   process.exit(gradleResult.status || 1);
 }
 
-const junit = readJunitResults();
-console.log(`[check-android-build] JUnit: ${junit.tests} tests, ${junit.failures} failures, ${junit.errors} errors, ${junit.skipped} skipped (${junit.files.length} XML)`);
-if (junit.tests < MIN_JUNIT_TESTS || junit.failures || junit.errors || junit.skipped) {
+const coreJunit = readJunitResults('core');
+const appJunit = readJunitResults('app');
+console.log(`[check-android-build] :core JUnit: ${coreJunit.tests} tests, ${coreJunit.failures} failures, ${coreJunit.errors} errors, ${coreJunit.skipped} skipped (${coreJunit.files.length} XML)`);
+console.log(`[check-android-build] :app JUnit: ${appJunit.tests} tests, ${appJunit.failures} failures, ${appJunit.errors} errors, ${appJunit.skipped} skipped (${appJunit.files.length} XML)`);
+if (coreJunit.tests < MIN_JUNIT_TESTS || coreJunit.failures || coreJunit.errors || coreJunit.skipped || appJunit.tests < MIN_APP_JUNIT_TESTS || appJunit.failures || appJunit.errors || appJunit.skipped) {
   console.error('[check-android-build] FAIL: JUnit 结果不满足要求');
   process.exit(1);
 }
@@ -354,7 +374,7 @@ if (junit.tests < MIN_JUNIT_TESTS || junit.failures || junit.errors || junit.ski
 fs.mkdirSync(APK_DIR, { recursive: true });
 const apkResults = [];
 for (const spec of APK_SPECS) {
-  const built = path.join(ANDROID_DIR, spec.module, 'build', 'outputs', 'apk', 'debug', spec.apk);
+  const built = path.join(VALIDATION_ANDROID_DIR, spec.module, 'build', 'outputs', 'apk', 'debug', spec.apk);
   if (!existsFile(built)) throw new Error(`missing built APK: ${built}`);
   const dest = path.join(APK_DIR, spec.apk);
   fs.copyFileSync(built, dest);
@@ -369,7 +389,7 @@ if (apkResults.some((r) => r.errors.length)) process.exit(1);
 
 console.log(JSON.stringify({
   passed: true,
-  junit,
+  junit: { core: coreJunit, app: appJunit },
   apks: apkResults.map(({ file, sizeBytes, packageName, versionCode, versionName, sdkVersion, targetSdkVersion, permissions, components }) => ({
     file, sizeBytes, packageName, versionCode, versionName, sdkVersion, targetSdkVersion, permissions, components,
   })),
