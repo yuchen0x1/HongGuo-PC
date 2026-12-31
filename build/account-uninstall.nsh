@@ -1,11 +1,16 @@
 !ifndef HONGGUO_ACCOUNT_UNINSTALL_INCLUDED
 !define HONGGUO_ACCOUNT_UNINSTALL_INCLUDED
 
-# NOTE: allowOnlyOneInstallerInstance.nsh declares `Var pid` and includes
-# getProcessInfo.nsh *before* this file is included (customCheckAppRunning is
-# still undefined at that point), for both the installer and the uninstaller.
-# Therefore this file must NOT re-include getProcessInfo.nsh nor re-declare
-# `Var pid` — doing so aborts makensis with "variable already declared".
+# This custom include is emitted in electron-builder's shared script header,
+# which is concatenated BEFORE installer.nsi runs its own
+# `!include "allowOnlyOneInstallerInstance.nsh"`. Because we define
+# customCheckAppRunning here first, that header's `!ifmacrondef
+# customCheckAppRunning` guard sees it already defined and SKIPS its own
+# `!include "getProcessInfo.nsh"` + `Var pid` for BOTH the installer and the
+# uninstaller passes. We must therefore provide them ourselves (getProcessInfo
+# has its own include guard, so this is safe even if included again).
+!include "getProcessInfo.nsh"
+Var pid
 
 !macro customCheckAppRunning
   # $CmdPath / $PowerShellPath / $IsPowerShellAvailable / $pid are already
