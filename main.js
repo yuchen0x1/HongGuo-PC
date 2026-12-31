@@ -8,7 +8,7 @@
  *   4. 下载管理：进度推送、暂停/取消、重试、删除、打开所在文件夹
  *   5. 设置：下载目录、命名规则、并发数（JSON 文件持久化）
  */
-const { app, BrowserWindow, BaseWindow, View, WebContentsView, globalShortcut, ipcMain: rawIpcMain, dialog, shell, session, protocol, Menu, Notification, Tray, nativeImage, screen, safeStorage } = require('electron');
+const { app, BrowserWindow, BaseWindow, View, WebContentsView, globalShortcut, ipcMain: rawIpcMain, dialog, shell, session, protocol, Menu, Notification, Tray, nativeImage, screen, safeStorage, autoUpdater: electronAutoUpdater } = require('electron');
 const path = require('path');
 const IS_PREVIEW = require('./package.json').name === 'hongguo-experience-preview';
 if (IS_PREVIEW) {
@@ -95,6 +95,7 @@ let updateDownloadGeneration = 0;
 let pendingUpdateOperations = 0;
 let quitCleanup = null;
 let quitReady = false;
+let updateInstallPreparing = false;
 // 关闭按钮默认收进托盘：tray 持有托盘图标，isQuitting 标记真正退出（允许窗口销毁）。
 let tray = null;
 let isQuitting = false;
@@ -6008,6 +6009,34 @@ function appUpdateSupport() {
 function appUpdateState() {
   return appUpdateInstaller?.getState() || { ...appUpdateSupport(), status: 'idle', version: null, percent: 0, error: '', downloaded: false };
 }
+async function prepareUpdateInstall() {
+  if (pendingUpdateOperations || maintenanceOps.size || settingsSaving || compatClearing || mergeTempCleanup) {
+    throw Object.assign(new Error('正在处理任务或保存设置，请稍后再安装更新。'), { code: 'UPDATE_PREPARE_BUSY' });
+  }
+  if (downloadRuns.size || downloadQueue.length || sourceRetryTimers.size) {
+    throw Object.assign(new Error('还有下载或等待重试的任务，请先在下载管理中暂停全部任务，再安装更新。'), { code: 'UPDATE_PREPARE_BUSY' });
+  }
+  if (mergeTasks.some(task => task.status === 'running') || compatPreparing.size || onlinePreparing.size || onlineWork.size) {
+    throw Object.assign(new Error('正在合并或准备视频，请等待完成或取消后再安装更新。'), { code: 'UPDATE_PREPARE_BUSY' });
+  }
+  if (storageError) throw Object.assign(new Error('本地数据保存异常，请先处理保存问题，再安装更新。'), { code: 'UPDATE_PREPARE_BUSY' });
+  isQuitting = true;
+}
+function finishUpdateInstallExit() {
+  // BaseUpdater emits this through Electron's native autoUpdater immediately
+  // after NSIS starts and immediately before app.quit(). Mark the quit so tray
+  // close interception and ordinary cleanup blockers cannot keep the old
+  // process alive, then release every UI owner before the executable is replaced.
+  updateInstallPreparing = true;
+  quitReady = true;
+  isQuitting = true;
+  destroyTray();
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.destroy();
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy();
+  mainWindow = null;
+}
 function getAppUpdateInstaller() {
   if (!appUpdateInstaller) {
     appUpdater = require('electron-updater').autoUpdater;
@@ -6028,6 +6057,7 @@ function getAppUpdateInstaller() {
         if (storageError) return '本地数据保存异常，请先处理保存问题，再安装更新。';
         return '';
       },
+      prepareForInstall: prepareUpdateInstall,
       emit: state => sendToRenderer('app-update-state', state),
     });
   }
@@ -6548,8 +6578,17 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
+// Single owner of the native "about to quit for update" signal. Electron's
+// autoUpdater fires this right before app.quit() during NSIS install, so tray
+// close interception and ordinary cleanup blockers are released here.
+electronAutoUpdater?.on?.('before-quit-for-update', finishUpdateInstallExit);
+
 app.on('before-quit', event => {
   casting.close();
+  if (updateInstallPreparing) {
+    quitReady = true;
+    return;
+  }
   if (quitCleanup) { event.preventDefault(); return; }
   const jobs = [...compatPreparing.values()];
   const onlineJobs = [...onlineWork, ...onlinePreparing.values()];

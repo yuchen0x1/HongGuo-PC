@@ -13,7 +13,7 @@ const notice = fs.readFileSync(path.join(__dirname, '../src/components/AppUpdate
 
 function fixture() {
   const updater = new EventEmitter();
-  let enabled = true, blocker = '', checks = 0, downloads = 0, installs = 0;
+  let enabled = true, blocker = '', checks = 0, downloads = 0, preparations = 0, installs = 0;
   let finishCheck, finishDownload;
   const token = { cancelled: false, cancel() { this.cancelled = true; } };
   updater.setFeedURL = feed => { updater.feed = feed; };
@@ -24,8 +24,10 @@ function fixture() {
   }; }); };
   updater.quitAndInstall = () => { installs++; };
   const events = [];
-  const controller = createUpdateInstaller({ updater, currentVersion: '1.80.0', isEnabled: () => enabled, installBlocker: () => blocker, emit: state => events.push(state) });
-  return { updater, controller, events, token, checked: version => finishCheck(version), downloaded: error => finishDownload(error), counts: () => ({ checks, downloads, installs }), enable: value => { enabled = value; }, block: value => { blocker = value; } };
+  const controller = createUpdateInstaller({ updater, currentVersion: '1.80.0', isEnabled: () => enabled,
+    installBlocker: () => blocker, emit: state => events.push(state),
+    prepareForInstall: async () => { preparations++; assert.equal(installs, 0); } });
+  return { updater, controller, events, token, checked: version => finishCheck(version), downloaded: error => finishDownload(error), counts: () => ({ checks, downloads, preparations, installs }), enable: value => { enabled = value; }, block: value => { blocker = value; } };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function macFixture() {
@@ -188,6 +190,7 @@ f.block('');
 assert.equal(f.controller.install().success, true);
 assert.equal(f.controller.install().success, false);
 await tick(); assert.equal(f.counts().installs, 1);
+assert.equal(f.counts().preparations, 1, 'Windows install must prepare the quit path before launching NSIS');
 f.updater.emit('error', Error('PRIVATE_NATIVE_DIAGNOSTIC'));
 assert.equal(f.controller.getState().status, 'error');
 assert.ok(!f.controller.getState().error.includes('PRIVATE_NATIVE_DIAGNOSTIC'));
@@ -256,7 +259,7 @@ assert.equal(mac.nativeCounts().quits, 0);
 mac.native.emit('error', Error('native preparation failed'));
 assert.equal(mac.controller.getState().status, 'error');
 await mac.ready(); mac.controller.install(); await tick();
-mac.native.emit('update-downloaded');
+mac.native.emit('update-downloaded'); await tick();
 assert.equal(mac.nativeCounts().checks, 2);
 assert.equal(mac.nativeCounts().quits, 1);
 
@@ -265,7 +268,7 @@ await blockedMac.ready(); blockedMac.controller.install(); await tick();
 blockedMac.block('正在保存设置'); blockedMac.native.emit('update-downloaded');
 assert.equal(blockedMac.nativeCounts().quits, 0);
 assert.equal(blockedMac.controller.getState().status, 'downloaded');
-blockedMac.block(''); blockedMac.controller.install(); await tick();
+blockedMac.block(''); blockedMac.controller.install(); await tick(); await tick();
 assert.equal(blockedMac.nativeCounts().checks, 1);
 assert.equal(blockedMac.nativeCounts().quits, 1);
 const cancelledMac = macFixture();
@@ -277,7 +280,7 @@ assert.equal(cancelledMac.controller.getState().status, 'idle');
 const throwingMac = macFixture();
 await throwingMac.ready();
 throwingMac.native.checkForUpdates = () => { throw Error('native preparation unavailable'); };
-throwingMac.controller.install(); await tick(); throwingMac.native.emit('update-downloaded');
+throwingMac.controller.install(); await tick(); throwingMac.native.emit('update-downloaded'); await tick();
 assert.equal(throwingMac.controller.getState().status, 'error');
 assert.equal(throwingMac.nativeCounts().quits, 0);
 

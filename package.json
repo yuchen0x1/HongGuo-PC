@@ -1,6 +1,6 @@
 {
   "name": "hongguo-downloader",
-  "version": "6.57.0",
+  "version": "6.58.0",
   "description": "红果短剧播放与下载",
   "main": "src/native/app-entry.cjs",
   "license": "GPL-3.0",
@@ -84,7 +84,7 @@
       "!**/*.map"
     ],
     "asar": true,
-    "artifactName": "hongguo-downloader-6.57-${os}-${arch}.${ext}",
+    "artifactName": "hongguo-downloader-6.58-${os}-${arch}.${ext}",
     "win": {
       "target": [
         {
@@ -129,7 +129,7 @@
       ]
     },
     "portable": {
-      "artifactName": "${productName}-6.57-便携版.${ext}"
+      "artifactName": "${productName}-6.58-便携版.${ext}"
     },
     "nsis": {
       "include": "build/account-uninstall.nsh",
@@ -138,7 +138,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "红果短剧下载器",
-      "artifactName": "hongguo-downloader-6.57-win-x64-setup.${ext}"
+      "artifactName": "hongguo-downloader-6.58-win-x64-setup.${ext}"
     },
     "mac": {
       "target": [
@@ -222,7 +222,7 @@
       "category": "AudioVideo",
       "icon": "build/icon.png",
       "executableName": "hongguo",
-      "artifactName": "hongguo-downloader-6.57-linux-${arch}.${ext}",
+      "artifactName": "hongguo-downloader-6.58-linux-${arch}.${ext}",
       "maintainer": "HongGuo <yuchen0x1@users.noreply.github.com>",
       "desktop": {
         "entry": {

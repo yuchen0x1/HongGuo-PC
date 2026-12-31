@@ -9,9 +9,9 @@ const setupName = `hongguo-downloader-${releaseVersion}-win-x64-setup.exe`;
 const correspondingSourceName = 'FFmpeg-Corresponding-Source.tar.gz';
 const correspondingSourceAsset = 'ffmpeg-9.0.2-x264-b35605a-win-x64-corresponding-source.tar.gz';
 const previousRelease = {
-  version: '6.56.0',
-  url: 'https://github.com/yuchen0x1/HongGuo-PC/releases/download/v6.56/hongguo-downloader-6.56-win-x64-setup.exe',
-  sha256: 'e0fd9119b1b3f23cc70696a40c93b96c42c3d1aa830f204d18f65095c753e1c6',
+  version: '6.57.0',
+  url: 'https://github.com/yuchen0x1/HongGuo-PC/releases/download/v6.57/hongguo-downloader-6.57-win-x64-setup.exe',
+  sha256: '17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1',
 };
 
 function checkConfig() {
@@ -30,6 +30,10 @@ function checkConfig() {
   assert.ok(pkg.build.files.includes('main.js') && pkg.build.files.includes('src/native/**/*'), 'Both bootstrap and normal application main must be packaged');
   assert.equal(pkg.build.nsis.include, 'build/account-uninstall.nsh');
   assert.notEqual(pkg.build.nsis.deleteAppDataOnUninstall, true, 'Uninstall must preserve settings and downloaded files');
+  const nsisInclude = fs.readFileSync(path.join(root, pkg.build.nsis.include), 'utf8');
+  assert.match(nsisInclude, /!macro customCheckAppRunning/, 'App-confirmed updates must own the old-process shutdown path');
+  assert.match(nsisInclude, /taskkill\.exe" \/F \/T \/IM "\$\{APP_EXECUTABLE_FILENAME\}"/,
+    'A stale tray/hidden client must not leave the installer in the appCannotBeClosed dialog');
 }
 
 checkConfig();

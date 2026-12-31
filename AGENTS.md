@@ -21,6 +21,11 @@
 - 平台选型先原型再定案：iOS不能复用Node/任意子进程，但可另评估FFmpeg库及许可/审核；TV首选候选Compose for TV而非新Leanback；AAOS按驻车视频类别/OEM/审核与UX限制，不笼统禁止或允许；HarmonyOS按系统版本比较ArkTS与RN/Flutter适配备选。
 - 维护要求：平台状态、能力、优先级或契约变化时，同提交更新8份相关平台/产品/状态文档中的受影响内容；Modern Cinema第12/13节S2.1/S2.2历史验收必须保留，第14节是现行S3规范；实际候选与发行结果另记，不冒充已发布。
 
+## 6.58 发行（进行中）
+
+- 6.58（内部 `6.58.0`）修复应用内更新安装时“无法关闭应用，请手动关闭后重试”导致更新卡住的问题：安装前做可中断前置检查，进入更新退出后释放托盘关闭拦截与普通退出清理阻塞；安装器 `customCheckAppRunning` 仅在 `${isUpdated}` 分支对确切的旧可执行文件强制关闭并重试，手动安装/卸载仍保留原生提示。改动文件：`src/native/app-update-installer.js`、`main.js`、`build/account-uninstall.nsh`、`scripts/check-{backend-lifecycle,app-update-installer,windows-installer,release-version}.cjs` 及版本四处。回执见 `docs/release-6.58.md`。正式支持平台仍仅为 Windows x64。
+- 门禁：`previousRelease` 已改 6.57.0（SHA-256 `17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1`）；本机 `check-backend-lifecycle` 22/22、`check-app-update-installer`/`check-close-to-tray`/`check-windows-installer --config`/`check-release-version` 全 PASS。发布与 6.57→6.58 真实应用内更新以 CI 回执为准，发布后须补齐冻结源码、安装器 SHA-256 与 CI 运行号。
+
 ## 6.57 发行
 
 - 6.57（内部 `6.57.0`）已于 2026-12-30 正式发布，标签 `v6.57`，冻结源码 `79bd329e5587616f3812fb6fec45c586d5dec6fd`；安装器 `hongguo-downloader-6.57-win-x64-setup.exe`，157,221,388 字节，SHA-256 `17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1`；`latest.yml` 455 字节，`version: 6.57.0`。发行回执见 `docs/release-6.57.md`。

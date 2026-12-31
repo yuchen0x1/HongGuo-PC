@@ -5,7 +5,7 @@ const { EventEmitter } = require('node:events'), { createRequire } = require('no
 const source = path.resolve(__dirname, '../main.js'), req = createRequire(source), dirs = [];
 function fixture(platform = 'darwin', options = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hongguo-lifecycle-')); dirs.push(root);
-  const handlers = {}, app = new EventEmitter(), windows = [], state = { quits: 0, requests: [], errors: [], mergeSaves: [] };
+  const handlers = {}, app = new EventEmitter(), electronAutoUpdater = new EventEmitter(), windows = [], state = { quits: 0, requests: [], errors: [], mergeSaves: [] };
   Object.assign(app, { getVersion: () => 'test', getPath: () => root, requestSingleInstanceLock: () => true,
     commandLine: { appendSwitch() {} }, whenReady: () => ({ then() {} }), quit: () => state.quits++ });
   const store = { getSettings: () => ({ root }), saveSettings() {}, setErrorHandler: fn => state.storage = fn, saveTasks() {},
@@ -16,12 +16,14 @@ function fixture(platform = 'darwin', options = {}) {
     setMenuBarVisibility() {} loadFile() {} isDestroyed() { return false; }
     hide() { this.hidden = true; } show() { this.hidden = false; } isVisible() { return this.hidden !== true; }
     isMinimized() { return false; } restore() {} focus() {}
+    destroy() { this.destroyed = true; }
   }
+  Window.getAllWindows = () => windows.filter(w => !w.destroyed);
   const axios = Object.assign(async config => {
     state.requests.push({ ...config.headers });
     throw Object.assign(new Error('denied'), { response: { status: 403 } });
   }, { isCancel: () => false });
-  const context = vm.createContext({ require: name => name === 'electron' ? { app, BrowserWindow: Window,
+  const context = vm.createContext({ require: name => name === 'electron' ? { app, autoUpdater: electronAutoUpdater, BrowserWindow: Window,
     screen: { getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
     ipcMain: { handle: (name, fn) => handlers[name] = fn }, protocol: { registerSchemesAsPrivileged() {} },
     dialog: { showErrorBox: (title, message) => state.errors.push({ title, message }) } }
@@ -35,7 +37,7 @@ function fixture(platform = 'darwin', options = {}) {
     setInterval, clearInterval, console: { log() {}, warn() {}, error() {} } });
   vm.runInContext(fs.readFileSync(source, 'utf8'), context);
   require('./fixtures/trusted-ipc.cjs')(context, handlers);
-  return { root, context, handlers, app, windows, state, run: text => vm.runInContext(text, context) };
+  return { root, context, handlers, app, electronAutoUpdater, windows, state, run: text => vm.runInContext(text, context) };
 }
 async function flush() { for (let i = 0; i < 30; i++) await Promise.resolve(); }
 function timers() {
@@ -131,6 +133,21 @@ const checks = [
     h.app.emit('before-quit', { preventDefault() { throw new Error('idle quit should pass'); } });
     h.windows[0].emit('close', { preventDefault() { throw new Error('approved quit must close'); } });
     assert.equal(h.state.quits, 1, 'approved close must not request quit recursively');
+  }],
+  ['update quit releases tray interception and bypasses ordinary cleanup blockers', async () => {
+    const h = fixture('win32');
+    h.context.createWindow();
+    h.run('pendingUpdateOperations = 1;');
+    h.electronAutoUpdater.emit('before-quit-for-update');
+    assert.equal(h.run('updateInstallPreparing'), true);
+    assert.equal(h.run('quitReady'), true);
+    assert.equal(h.run('isQuitting'), true);
+    let prevented = false;
+    h.app.emit('before-quit', { preventDefault: () => prevented = true });
+    assert.equal(prevented, false, 'installer quit must not be delayed by ordinary cleanup');
+    let closedPrevented = false;
+    h.windows[0].emit('close', { preventDefault: () => closedPrevented = true });
+    assert.equal(closedPrevented, false, 'tray close interception must be bypassed during update install');
   }],
   ['repeat merge chooses a new filename and preserves existing collections', async () => {
     const h = fixture('darwin', { mergeRunner: { runMerge: async ({ task }) => { task.status = 'completed'; } } });

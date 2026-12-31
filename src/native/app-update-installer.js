@@ -10,7 +10,8 @@ function isValidSha512(value) {
   catch { return false; }
 }
 
-function createUpdateInstaller({ updater, currentVersion, isEnabled, installBlocker, emit, allowProxy = () => true }) {
+function createUpdateInstaller({ updater, currentVersion, isEnabled, installBlocker, emit, allowProxy = () => true,
+  prepareForInstall = async () => {} }) {
   updater.autoDownload = false;
   updater.autoInstallOnAppQuit = false;
   updater.allowDowngrade = false;
@@ -158,23 +159,47 @@ function createUpdateInstaller({ updater, currentVersion, isEnabled, installBloc
     if (nativeInstallListener) updater.nativeUpdater.removeListener('update-downloaded', nativeInstallListener);
     nativeInstallListener = null;
   }
-  function finishInstall() {
+  let installPreparationError = '';
+  async function finishInstall() {
     clearNativeInstall();
     if (!isEnabled() || state.status !== 'installing') return;
     const blocked = installBlocker();
     if (blocked) { update({ status: 'downloaded', error: blocked }); return; }
     try {
+      const squirrelReady = Boolean(updater.nativeUpdater && (nativeReadyVersion === state.version
+        || updater.nativeUpdater._hongguoUpdateDownloaded === true));
       if (updater.nativeUpdater && nativeReadyVersion !== state.version) {
         const version = state.version;
         // MacUpdater's implicit deferred quit listener survives errors; own its lifetime instead.
-        nativeInstallListener = () => { nativeReadyVersion = version; finishInstall(); };
+        nativeInstallListener = () => {
+          if (!isEnabled() || state.status !== 'installing') return;
+          updater.nativeUpdater._hongguoUpdateDownloaded = true;
+          nativeReadyVersion = version;
+          finishInstall().catch(error => failInstallPreparation(error));
+        };
         updater.nativeUpdater.once('update-downloaded', nativeInstallListener);
+        if (squirrelReady) {
+          nativeReadyVersion = version;
+          finishInstall().catch(error => failInstallPreparation(error));
+          return;
+        }
         updater.nativeUpdater.checkForUpdates();
-      } else updater.quitAndInstall(false, true);
-    } catch (_) {
+      } else {
+        // NSIS starts before electron-updater requests quit. Mark the quit first so
+        // tray/fullscreen close interception cannot keep the old process alive.
+        await prepareForInstall();
+        updater.quitAndInstall(false, true);
+      }
+    } catch (error) {
       clearNativeInstall();
-      update({ status: 'error', error: '无法启动更新安装，请重试或前往发布页下载安装。' });
+      failInstallPreparation(error);
     }
+  }
+  function failInstallPreparation(error) {
+    installPreparationError = error?.code === 'UPDATE_PREPARE_BUSY'
+      ? String(error.message || '')
+      : '';
+    update({ status: 'error', error: installPreparationError || '无法启动更新安装，请重试或前往发布页下载安装。' });
   }
   function install() {
     if (!isEnabled() || !state.downloaded || !['downloaded', 'error'].includes(state.status)) return fail('请先完成更新下载。');
@@ -182,7 +207,7 @@ function createUpdateInstaller({ updater, currentVersion, isEnabled, installBloc
     if (blocked) return fail(blocked);
     update({ status: 'installing', error: '' });
     // Finish the IPC response before starting native preparation or quitting.
-    setImmediate(finishInstall);
+    setImmediate(() => { finishInstall().catch(failInstallPreparation); });
     return { success: true, state: getState() };
   }
   return { getState, download, install, cancel, dispose: () => downloadRouter?.dispose() };
