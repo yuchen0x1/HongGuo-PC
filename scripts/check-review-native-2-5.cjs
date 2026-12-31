@@ -56,7 +56,7 @@ function restoredEntry(format, configs, entryType) {
     assert.equal(mac.controller.getState().status, 'error');
     mac.native.checkForUpdates = () => {};
     assert.equal(mac.controller.install().success, true, 'synchronous preparation failure must be retryable');
-    await tick(); mac.native.emit('update-downloaded'); assert.equal(mac.nativeCounts().quits, 1);
+    await tick(); mac.native.emit('update-downloaded'); await tick(); assert.equal(mac.nativeCounts().quits, 1);
     assert.equal(mac.counts().downloads, 1);
     const failedDownload = fixture(), pending = failedDownload.controller.download('1.81');
     failedDownload.checked(); await tick(); failedDownload.downloaded(Error('checksum mismatch')); await pending;

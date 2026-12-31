@@ -26,7 +26,7 @@ function fixture() {
   const events = [];
   const controller = createUpdateInstaller({ updater, currentVersion: '1.80.0', isEnabled: () => enabled,
     installBlocker: () => blocker, emit: state => events.push(state),
-    prepareForInstall: async () => { preparations++; assert.equal(installs, 0); } });
+    prepareForInstall: async () => { preparations++; assert.equal(preparations, installs + 1, 'prepare must run before its quitAndInstall'); } });
   return { updater, controller, events, token, checked: version => finishCheck(version), downloaded: error => finishDownload(error), counts: () => ({ checks, downloads, preparations, installs }), enable: value => { enabled = value; }, block: value => { blocker = value; } };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
