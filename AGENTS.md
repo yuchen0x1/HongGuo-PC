@@ -21,10 +21,12 @@
 - 平台选型先原型再定案：iOS不能复用Node/任意子进程，但可另评估FFmpeg库及许可/审核；TV首选候选Compose for TV而非新Leanback；AAOS按驻车视频类别/OEM/审核与UX限制，不笼统禁止或允许；HarmonyOS按系统版本比较ArkTS与RN/Flutter适配备选。
 - 维护要求：平台状态、能力、优先级或契约变化时，同提交更新8份相关平台/产品/状态文档中的受影响内容；Modern Cinema第12/13节S2.1/S2.2历史验收必须保留，第14节是现行S3规范；实际候选与发行结果另记，不冒充已发布。
 
-## 6.58 发行（进行中）
+## 6.58 发行
 
-- 6.58（内部 `6.58.0`）修复应用内更新安装时“无法关闭应用，请手动关闭后重试”导致更新卡住的问题：安装前做可中断前置检查，进入更新退出后释放托盘关闭拦截与普通退出清理阻塞；安装器 `customCheckAppRunning` 仅在 `${isUpdated}` 分支对确切的旧可执行文件强制关闭并重试，手动安装/卸载仍保留原生提示。改动文件：`src/native/app-update-installer.js`、`main.js`、`build/account-uninstall.nsh`、`scripts/check-{backend-lifecycle,app-update-installer,windows-installer,release-version}.cjs` 及版本四处。回执见 `docs/release-6.58.md`。正式支持平台仍仅为 Windows x64。
-- 门禁：`previousRelease` 已改 6.57.0（SHA-256 `17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1`）；本机 `check-backend-lifecycle` 22/22、`check-app-update-installer`/`check-close-to-tray`/`check-windows-installer --config`/`check-release-version` 全 PASS。发布与 6.57→6.58 真实应用内更新以 CI 回执为准，发布后须补齐冻结源码、安装器 SHA-256 与 CI 运行号。
+- 6.58（内部 `6.58.0`）已于 2026-12-31 正式发布，标签 `v6.58`，冻结源码 `548cb107e924ccc902f976d2d0297abcfda8078a`；安装器 `hongguo-downloader-6.58-win-x64-setup.exe` 157,219,262 字节，SHA-256 `154b80e23907e8a1e62ba87f3e6d3e8997749072cfc42bf3a4e952b928b7cd1d`；`latest.yml` 455 字节，SHA-256 `74b6e490f1e02015930668a7241ea719ffb4e226f125314c530eb0696a1aa0c1`，`version: 6.58.0`。回执见 `docs/release-6.58.md`。
+- 内容：修复应用内更新安装时“无法关闭应用，请手动关闭后重试”导致更新卡住的问题。`src/native/app-update-installer.js` 新增 `prepareForInstall` 钩子并把 `finishInstall` 异步化、安装前先准备退出；`main.js` 新增可中断前置检查与原生 `before-quit-for-update` 处理，进入更新退出后释放托盘关闭拦截与普通退出清理阻塞；`build/account-uninstall.nsh` 新增 `customCheckAppRunning`，仅在 `${isUpdated}` 分支对确切旧可执行文件强制关闭并重试（手动安装/卸载保留原生提示）。打包期修复自定义宏两处编译问题：去掉重复 `Var` 声明、在自定义 include 内无条件引入 `getProcessInfo` 并声明 `Var pid`（共享 header 先于 allowOnlyOne 执行导致其守卫跳过）。Windows 桌面运行逻辑、数据格式与更新链路与 6.57 相同。
+- 同提交 CI：main Test `52957811318`、Platform artifacts `52957811331`、CodeQL `52956865331`、标签 Test `52960353626`、Windows 候选 `52960353630`（含 6.57.0→6.58.0 安装器升级）、受控发布 `52961391193`、6.57→6.58 在线更新 `52961588765`（旧版提示、下载校验、安装时旧进程退出、重启 6.58.0.0、资料保留）全部成功。
+- 门禁与后续：`previousRelease` 现为 6.57.0 与 SHA-256 `17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1`；下一轮 bump 到 `6.59.0` 时必须改为 6.58.0 及上述 SHA-256。本机完整 `npm test` 仍受 safe-delete 策略影响存在环境性失败，以 CI 为准；Windows 10 独立实机、安装版逐集实播与声音输出、Android 真机等既有验收缺口未变化，仅 ByteVC2 分集仍不支持。
 
 ## 6.57 发行
 

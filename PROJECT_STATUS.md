@@ -4,8 +4,8 @@
 
 | 项目 | 状态 |
 |---|---|
-| 当前正式版 | 6.57（`v6.57`，2026-12-30 21:20 北京时间发布，Windows x64）；冻结源码 `79bd329e5587616f3812fb6fec45c586d5dec6fd`，安装器 `hongguo-downloader-6.57-win-x64-setup.exe` 157,221,388 字节、SHA-256 `17366fa7e662744abf5d073ded5d6d637929f64470953fc1e9ca7638b30b8cd1`；`latest.yml` 455 字节、`version: 6.57.0`；6.56→6.57 应用内更新 `52758958497` 通过；回执见 [release-6.57](docs/release-6.57.md)。上一正式版 6.56 见 [release-6.56](docs/release-6.56.md) |
-| 待发布 6.58（源码已修复，待 CI 发布） | 修复应用内更新安装时“无法关闭应用，请手动关闭后重试”导致更新卡住：安装前可中断前置检查 + 更新退出释放托盘/后台阻塞 + 安装器 `customCheckAppRunning` 在 `${isUpdated}` 分支强制关闭旧可执行文件并重试；本机 lifecycle 22/22、更新安装器/关闭到托盘/安装器配置/版本检查全 PASS。回执（进行中）见 [release-6.58](docs/release-6.58.md) |
+| 当前正式版 | 6.58（`v6.58`，2026-12-31 北京时间发布，Windows x64）；冻结源码 `548cb107e924ccc902f976d2d0297abcfda8078a`，安装器 `hongguo-downloader-6.58-win-x64-setup.exe` 157,219,262 字节、SHA-256 `154b80e23907e8a1e62ba87f3e6d3e8997749072cfc42bf3a4e952b928b7cd1`；`latest.yml` 455 字节、`version: 6.58.0`；6.57→6.58 应用内更新 `52961588765` 通过；回执见 [release-6.58](docs/release-6.58.md)。上一正式版 6.57 见 [release-6.57](docs/release-6.57.md) |
+| 6.58 更新安装修复 | 修复应用内更新安装时“无法关闭应用，请手动关闭后重试”导致更新卡住：`app-update-installer.js` 新增 `prepareForInstall` 前置退出；`main.js` 监听原生 `before-quit-for-update` 释放托盘/清理阻塞；安装器 `customCheckAppRunning` 仅在 `${isUpdated}` 分支强制关闭旧可执行文件并重试（手动安装/卸载保留原生提示）。打包期修复自定义宏重复 `Var` 与 `getProcessInfo` 缺失（共享 header 先于 allowOnlyOne 执行），已用项目内 makensis 对安装器/卸载器两条路径真实编译验证。Windows 候选 `52960353630` 含 6.57.0→6.58.0 安装器升级 |
 | 当前预发布 | **跨平台候选包 `v6.56-beta.2`（预发布、非正式支持）**：Linux AppImage/deb、Web/PWA、Docker 镜像、Android 3 个 debug APK；macOS/iOS/tvOS/HarmonyOS 无编译包 |
 | 当前正式支持平台 | **仅 Windows x64**（Windows 10/11 共用 NSIS 安装 EXE + `latest.yml`；EXE 未签名）。Win10 保持既有支持范围但缺独立实机证据，安装/启动/播放/下载/迁移不能因共用工件写通过；**其他平台仅有预发布候选包，不构成支持** |
 | 平台路线图 | 已将除智能手表外的以下平台全部纳入长期规划：Windows 10/11、Linux（Ubuntu/Debian/Fedora/Arch 等）、macOS（Intel/Apple Silicon）、Android 手机/平板/折叠屏、iPhone/iPad、HarmonyOS、Android TV/Google TV/Apple TV/Fire TV、Android Automotive OS、Web/PWA、Docker/NAS 私有部署；**智能手表明确不开发** |
